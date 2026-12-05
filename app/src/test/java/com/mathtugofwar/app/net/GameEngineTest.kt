@@ -1,5 +1,6 @@
 package com.mathtugofwar.app.net
 
+import com.mathtugofwar.app.domain.Side
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -59,5 +60,26 @@ class GameEngineTest {
         hostEngine.submitCorrectAnswer()
         advanceUntilIdle()
         assertEquals(afterWin, hostEngine.matchState.value)
+    }
+
+    @Test
+    fun `guest answers reach the host over the transport and can win the match`() = runTest {
+        val hostTransport = FakeConnectionTransport()
+        val guestTransport = FakeConnectionTransport()
+        hostTransport.linkTo(guestTransport)
+        hostTransport.startHosting { _, _ -> }
+        guestTransport.startDiscovery { id, _ -> guestTransport.acceptConnection(id) }
+        hostTransport.acceptConnection("guest-endpoint")
+
+        val hostEngine = GameEngine(hostTransport, isHost = true, scope = this + Job())
+        val guestEngine = GameEngine(guestTransport, isHost = false, scope = this + Job())
+
+        repeat(10) { guestEngine.submitCorrectAnswer() }
+        advanceUntilIdle()
+        hostEngine.submitCorrectAnswer()
+        advanceUntilIdle()
+
+        assertEquals(Side.GUEST, hostEngine.matchState.value.winner)
+        assertEquals(Side.GUEST, guestEngine.matchState.value.winner)
     }
 }
