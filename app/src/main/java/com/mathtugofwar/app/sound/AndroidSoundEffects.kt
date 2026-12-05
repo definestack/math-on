@@ -21,7 +21,11 @@ class AndroidSoundEffects(context: Context) : SoundEffects {
 
     override fun onCorrectAnswer() {
         toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, SHORT_TONE_MS)
-        vibrator?.vibrate(VibrationEffect.createOneShot(HAPTIC_TICK_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+        // VIBRATE is declared in the manifest; runCatching is only a safety net so a missing
+        // permission or a misbehaving vibrator service can never crash a match over a haptic tick.
+        runCatching {
+            vibrator?.vibrate(VibrationEffect.createOneShot(HAPTIC_TICK_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
     }
 
     override fun onWrongAnswer() {
