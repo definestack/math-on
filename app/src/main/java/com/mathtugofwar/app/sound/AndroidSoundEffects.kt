@@ -20,7 +20,7 @@ class AndroidSoundEffects(context: Context) : SoundEffects {
     private val vibrator = context.getSystemService(Vibrator::class.java)
 
     override fun onCorrectAnswer() {
-        toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, SHORT_TONE_MS)
+        play(ToneGenerator.TONE_PROP_ACK, SHORT_TONE_MS)
         // VIBRATE is declared in the manifest; runCatching is only a safety net so a missing
         // permission or a misbehaving vibrator service can never crash a match over a haptic tick.
         runCatching {
@@ -29,15 +29,31 @@ class AndroidSoundEffects(context: Context) : SoundEffects {
     }
 
     override fun onWrongAnswer() {
-        toneGenerator.startTone(ToneGenerator.TONE_PROP_NACK, SHORT_TONE_MS)
+        play(ToneGenerator.TONE_PROP_NACK, SHORT_TONE_MS)
     }
 
     override fun onMatchWon() {
-        toneGenerator.startTone(ToneGenerator.TONE_PROP_PROMPT, LONG_TONE_MS)
+        play(ToneGenerator.TONE_PROP_PROMPT, LONG_TONE_MS)
     }
 
     override fun onMatchLost() {
-        toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP2, LONG_TONE_MS)
+        play(ToneGenerator.TONE_PROP_BEEP2, LONG_TONE_MS)
+    }
+
+    private var released = false
+
+    private fun play(tone: Int, durationMs: Int) {
+        if (!released) toneGenerator.startTone(tone, durationMs)
+    }
+
+    /**
+     * Frees the native [ToneGenerator]; called when the owning activity is destroyed. Later
+     * events are silently ignored rather than touching the released generator.
+     */
+    fun release() {
+        if (released) return
+        released = true
+        toneGenerator.release()
     }
 
     private companion object {

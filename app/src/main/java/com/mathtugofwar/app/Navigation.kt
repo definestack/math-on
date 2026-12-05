@@ -319,8 +319,12 @@ private class ActiveMatch(val engine: GameEngine, private val scope: CoroutineSc
 
     companion object {
         fun start(transport: ConnectionTransport, isHost: Boolean, parent: CoroutineScope): ActiveMatch {
-            // A SupervisorJob child: a failure inside one match's engine can never cancel the
-            // parent (app) scope and take every later match down with it.
+            // A SupervisorJob child of the app scope: structurally, a failed coroutine in one
+            // match's engine cancels only that match's scope, never the app scope (so later
+            // matches and the router keep working). It does NOT make failures harmless: an
+            // uncaught exception still goes to the thread's default handler and can crash the
+            // process. Today that can't happen only because MessageRouter drops undecodable bytes
+            // before they reach an engine.
             val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
             return ActiveMatch(GameEngine(transport, isHost, scope), scope)
         }

@@ -1,5 +1,6 @@
 package com.mathtugofwar.app
 
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,10 +18,19 @@ private const val NEARBY_SERVICE_ID = "com.mathtugofwar.app"
 
 class MainActivity : ComponentActivity() {
 
+    // Created in onCreate, torn down in onDestroy.
+    private var transport: NearbyConnectionsTransport? = null
+    private var soundEffects: AndroidSoundEffects? = null
+
     // The lobby's callback for the permission prompt currently on screen, if any.
     private var pendingPermissionResult: ((granted: Boolean) -> Unit)? = null
 
     // Registered unconditionally during construction, as the Activity Result API requires.
+    // The lint suppression: play-services pulls in androidx.fragment 1.1.0, and lint flags any
+    // registerForActivityResult while fragment < 1.3.0 is on the classpath. That bug only affects
+    // FragmentActivity/Fragment callers; this is a plain ComponentActivity, which handles the result
+    // itself.
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
@@ -36,6 +46,8 @@ class MainActivity : ComponentActivity() {
         val displayName = friendlyDeviceName()
         val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID, localEndpointName = displayName)
         val soundEffects = AndroidSoundEffects(this)
+        this.transport = transport
+        this.soundEffects = soundEffects
         setContent {
             MaterialTheme {
                 Surface {
@@ -49,6 +61,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Hangs up and frees audio. The manifest locks orientation and handles config changes in place,
+     * so this normally runs only when the activity is finishing. It disconnects even when it isn't
+     * (e.g. the system destroyed a backgrounded activity): the session's state lives only in this
+     * activity's composition, so a recreated activity starts over at the lobby with a new transport
+     * anyway, and hanging up lets the other phone show "Connection lost" instead of freezing.
+     */
+    override fun onDestroy() {
+        transport?.disconnect()
+        soundEffects?.release()
+        super.onDestroy()
     }
 
     /**
