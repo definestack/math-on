@@ -56,6 +56,8 @@ import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
 import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.net.GameEngine
+import com.mathtugofwar.app.sound.NoOpSoundEffects
+import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.input.AnswerInputBuffer
 
@@ -102,6 +104,7 @@ fun GameScreen(
     opponentAnimal: Animal,
     myTier: DifficultyTier,
     onMatchEnded: (winner: Side) -> Unit,
+    soundEffects: SoundEffects = NoOpSoundEffects,
 ) {
     val matchState by engine.matchState.collectAsState()
 
@@ -111,19 +114,24 @@ fun GameScreen(
     val typed by buffer.text.collectAsState()
 
     val currentOnMatchEnded by rememberUpdatedState(onMatchEnded)
+    val currentSoundEffects by rememberUpdatedState(soundEffects)
     var matchEndReported by remember { mutableStateOf(false) }
     val winner = matchState.winner
     LaunchedEffect(winner) {
         if (winner != null && !matchEndReported) {
             matchEndReported = true
+            if (winner == mySide) currentSoundEffects.onMatchWon() else currentSoundEffects.onMatchLost()
             currentOnMatchEnded(winner)
         }
     }
 
     fun submit() {
         if (buffer.currentValue() == equation.answer) {
+            soundEffects.onCorrectAnswer()
             engine.submitCorrectAnswer()
             equation = generator.next(myTier, recentHistory = listOf(equation))
+        } else {
+            soundEffects.onWrongAnswer()
         }
         buffer.clear()
     }

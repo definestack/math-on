@@ -1,0 +1,45 @@
+package com.mathtugofwar.app.sound
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.VibrationEffect
+import android.os.Vibrator
+
+/**
+ * Placeholder audio/haptic feedback backed by [ToneGenerator] and [Vibrator].
+ *
+ * Composed audio assets are out of scope for this task; [ToneGenerator]'s built-in DTMF/supervisory
+ * tones are the shipped placeholder, with a distinct tone per event. A light haptic tick fires only
+ * on [onCorrectAnswer] -- per the spec's "wrong answers cost time, not standing" anti-goal, a wrong
+ * answer gets no haptic punishment, only its (silent, standing-neutral) tone.
+ */
+class AndroidSoundEffects(context: Context) : SoundEffects {
+
+    private val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, MAX_TONE_VOLUME)
+    private val vibrator = context.getSystemService(Vibrator::class.java)
+
+    override fun onCorrectAnswer() {
+        toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, SHORT_TONE_MS)
+        vibrator?.vibrate(VibrationEffect.createOneShot(HAPTIC_TICK_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    override fun onWrongAnswer() {
+        toneGenerator.startTone(ToneGenerator.TONE_PROP_NACK, SHORT_TONE_MS)
+    }
+
+    override fun onMatchWon() {
+        toneGenerator.startTone(ToneGenerator.TONE_PROP_PROMPT, LONG_TONE_MS)
+    }
+
+    override fun onMatchLost() {
+        toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP2, LONG_TONE_MS)
+    }
+
+    private companion object {
+        const val MAX_TONE_VOLUME = 100
+        const val SHORT_TONE_MS = 150
+        const val LONG_TONE_MS = 400
+        const val HAPTIC_TICK_MS = 40L
+    }
+}
