@@ -1,19 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-         The five permissions below are required by the play-services-nearby library
-         (Nearby Connections API) to advertise, discover, and connect to nearby devices over
-         Bluetooth/Wi-Fi for local two-player pairing. None of the underlying data (location,
-         device identifiers, nearby device info) is collected, stored, or used by this app for
-         any purpose beyond that local pairing handshake; see the spec's Play Store
-         data-safety note.
+         The permissions below are required by the play-services-nearby library (Nearby
+         Connections API) to advertise, discover, and connect to nearby devices over
+         Bluetooth/Wi-Fi for local two-player pairing, scoped per API level as in the Nearby
+         Connections setup guide. None of the underlying data (location, device identifiers,
+         nearby device info) is collected, stored, or used by this app for any purpose beyond
+         that local pairing handshake; see the spec's Play Store data-safety note.
+
+         The dangerous ones (location, BLUETOOTH_SCAN/ADVERTISE/CONNECT, NEARBY_WIFI_DEVICES)
+         are also requested at runtime before hosting/joining; see nearbyRuntimePermissions().
+         The Nearby guide caps the Wi-Fi state permissions at API 32; they are left uncapped here
+         because they are install-time permissions and Nearby has been reported to still check
+         them on newer releases, so declaring them everywhere costs nothing.
     -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <!-- API 31+ only; older releases ignore these unknown permissions. -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <!-- API 33+ only. -->
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu" />
 
     <!--
          Haptic tick on a correct answer (AndroidSoundEffects). A normal, install-time permission:

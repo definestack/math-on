@@ -146,7 +146,10 @@ class NearbyConnectionsTransport(
         }
     }
 
-    override fun startHosting(onIncomingRequest: (endpointId: String, endpointName: String) -> Unit) {
+    override fun startHosting(
+        onStartFailed: (reason: String) -> Unit,
+        onIncomingRequest: (endpointId: String, endpointName: String) -> Unit,
+    ) {
         this.onIncomingRequest = onIncomingRequest
         this.onDeviceFound = null
         _connectionStatus.value = ConnectionStatus.CONNECTING
@@ -155,10 +158,13 @@ class NearbyConnectionsTransport(
             serviceId,
             connectionLifecycleCallback,
             AdvertisingOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build(),
-        ).onStartFailureDisconnect("startAdvertising")
+        ).onStartFailureDisconnect("startAdvertising", onStartFailed)
     }
 
-    override fun startDiscovery(onDeviceFound: (endpointId: String, endpointName: String) -> Unit) {
+    override fun startDiscovery(
+        onStartFailed: (reason: String) -> Unit,
+        onDeviceFound: (endpointId: String, endpointName: String) -> Unit,
+    ) {
         this.onDeviceFound = onDeviceFound
         // The role is inferred from onIncomingRequest (see its declaration), so a leftover hosting
         // callback from an earlier session would make this discoverer behave as a host forever.
@@ -168,7 +174,7 @@ class NearbyConnectionsTransport(
             serviceId,
             endpointDiscoveryCallback,
             DiscoveryOptions.Builder().setStrategy(Strategy.P2P_POINT_TO_POINT).build(),
-        ).onStartFailureDisconnect("startDiscovery")
+        ).onStartFailureDisconnect("startDiscovery", onStartFailed)
     }
 
     override fun acceptConnection(endpointId: String) {
@@ -219,12 +225,17 @@ class NearbyConnectionsTransport(
      * Like [logOnFailure], but also resets [connectionStatus] to [ConnectionStatus.DISCONNECTED]
      * -- for the start-of-handshake calls (`startAdvertising`/`startDiscovery`/`requestConnection`)
      * where a failure means the attempt never got off the ground, so nothing should be left
-     * reporting [ConnectionStatus.CONNECTING] forever.
+     * reporting [ConnectionStatus.CONNECTING] forever. [onFailed] then tells the caller, so the
+     * lobby can show the problem and let the player try again instead of failing silently.
      */
-    private fun <T> Task<T>.onStartFailureDisconnect(label: String): Task<T> =
+    private fun <T> Task<T>.onStartFailureDisconnect(
+        label: String,
+        onFailed: (reason: String) -> Unit = {},
+    ): Task<T> =
         addOnFailureListener { error ->
             Log.w(TAG, "$label failed", error)
             _connectionStatus.value = ConnectionStatus.DISCONNECTED
+            onFailed(error.message ?: "$label failed")
         }
 
     private companion object {

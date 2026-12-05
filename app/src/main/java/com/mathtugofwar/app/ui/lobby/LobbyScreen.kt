@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -23,12 +26,32 @@ import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
 
+private const val PERMISSION_DENIED_MESSAGE =
+    "To find your friend's phone, please allow the Nearby devices (or Location) permission, then " +
+        "try again. If you aren't asked again, turn it on in Settings > Apps > Math Tug-of-War > " +
+        "Permissions."
+
+private const val START_FAILED_MESSAGE =
+    "Couldn't start. Make sure Bluetooth and Wi-Fi are on (and Location, on older phones), then " +
+        "try again."
+
 /**
  * The pre-game screen: one device hosts, the other discovers and joins over [transport].
  *
- * The role buttons are mutually exclusive and one-shot: tapping either "Host Game" or "Join
- * Game" locks in [isHost] and disables both buttons, so the recorded role can never be flipped by
- * a later tap and a role is only ever registered with [transport] once.
+ * The role buttons are mutually exclusive: tapping either "Host Game" or "Join Game" locks in
+ * [isHost] and disables both buttons, so the recorded role can never be flipped by a stray tap and
+ * a role is only ever registered with [transport] once per attempt. An attempt ends, re-enabling
+ * both buttons, when:
+ * - the player taps "Back" (e.g. both kids tapped Host),
+ * - [requestPermissions] reports the Nearby permissions were denied, or
+ * - the transport reports that advertising/discovery failed to start.
+ * Each of those calls [ConnectionTransport.disconnect], which also clears the transport's role,
+ * so the next tap starts cleanly in either role. Denials and start failures are explained on
+ * screen rather than only in logcat.
+ *
+ * [requestPermissions] runs before any role is registered with the transport, and must call its
+ * callback with whether every Nearby runtime permission is granted. The default grants at once
+ * (for tests and previews); MainActivity supplies the real system prompt.
  *
  * "Host Game" is the only thing that constructs an [IncomingConnectionGate] (which is what
  * actually calls [ConnectionTransport.startHosting]). This matters beyond this screen: the real
@@ -42,14 +65,25 @@ import com.mathtugofwar.app.net.IncomingConnectionState
  * been chosen.
  */
 @Composable
-fun LobbyScreen(transport: ConnectionTransport, onConnected: (isHost: Boolean) -> Unit) {
+fun LobbyScreen(
+    transport: ConnectionTransport,
+    requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
+    onConnected: (isHost: Boolean) -> Unit,
+) {
     var isHost by remember { mutableStateOf<Boolean?>(null) }
     var gate by remember { mutableStateOf<IncomingConnectionGate?>(null) }
     val discoveredEndpoints = remember { mutableStateListOf<Pair<String, String>>() }
+    var awaitingPermission by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Bumped whenever an attempt ends, so a late failure callback from an abandoned attempt can't
+    // tear down a newer one.
+    var attempt by remember { mutableIntStateOf(0) }
 
     var pendingState by remember { mutableStateOf<IncomingConnectionState>(IncomingConnectionState.Idle) }
     LaunchedEffect(gate) {
-        gate?.state?.collect { pendingState = it }
+        val currentGate = gate
+        if (currentGate == null) pendingState = IncomingConnectionState.Idle
+        currentGate?.state?.collect { pendingState = it }
     }
 
     val connectionStatus by produceState(initialValue = ConnectionStatus.DISCONNECTED, transport) {
@@ -65,28 +99,71 @@ fun LobbyScreen(transport: ConnectionTransport, onConnected: (isHost: Boolean) -
         }
     }
 
+    /** Ends the current attempt: forget the role here and on the transport, and re-enable both buttons. */
+    fun endAttempt(message: String?) {
+        attempt++
+        isHost = null
+        gate = null
+        discoveredEndpoints.clear()
+        errorMessage = message
+        transport.disconnect()
+    }
+
+    /** Asks for the Nearby permissions, then runs [start] if they were granted. */
+    fun startWithPermissions(start: (thisAttempt: Int) -> Unit) {
+        errorMessage = null
+        awaitingPermission = true
+        requestPermissions { granted ->
+            awaitingPermission = false
+            if (granted) start(attempt) else errorMessage = PERMISSION_DENIED_MESSAGE
+        }
+    }
+
     Column(modifier = Modifier.padding(16.dp)) {
+        val canPickRole = isHost == null && !awaitingPermission
         Button(
             onClick = {
-                isHost = true
-                gate = IncomingConnectionGate(transport)
+                startWithPermissions { thisAttempt ->
+                    isHost = true
+                    gate = IncomingConnectionGate(transport, onStartFailed = {
+                        if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
+                    })
+                }
             },
-            enabled = isHost == null,
+            enabled = canPickRole,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Host Game")
         }
         Button(
             onClick = {
-                isHost = false
-                transport.startDiscovery { endpointId, endpointName ->
-                    discoveredEndpoints.add(endpointId to endpointName)
+                startWithPermissions { thisAttempt ->
+                    isHost = false
+                    transport.startDiscovery(
+                        onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
+                    ) { endpointId, endpointName ->
+                        if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
+                    }
                 }
             },
-            enabled = isHost == null,
+            enabled = canPickRole,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Join Game")
+        }
+
+        if (isHost != null) {
+            OutlinedButton(onClick = { endAttempt(message = null) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Back")
+            }
+        }
+
+        errorMessage?.let { message ->
+            Text(
+                text = message,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
 
         if (isHost == false) {

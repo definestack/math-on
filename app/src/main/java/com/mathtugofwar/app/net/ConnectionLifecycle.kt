@@ -19,15 +19,18 @@ sealed class IncomingConnectionState {
  *
  * Registers itself as the transport's `onIncomingRequest` callback as soon as it is constructed
  * (via [ConnectionTransport.startHosting]), so a caller only needs to construct this and observe
- * [state] -- there is no separate wiring step.
+ * [state] -- there is no separate wiring step. [onStartFailed] is forwarded to `startHosting`.
  */
-class IncomingConnectionGate(private val transport: ConnectionTransport) {
+class IncomingConnectionGate(
+    private val transport: ConnectionTransport,
+    onStartFailed: (reason: String) -> Unit = {},
+) {
 
     private val _state = MutableStateFlow<IncomingConnectionState>(IncomingConnectionState.Idle)
     val state: StateFlow<IncomingConnectionState> = _state.asStateFlow()
 
     init {
-        transport.startHosting { endpointId, endpointName ->
+        transport.startHosting(onStartFailed) { endpointId, endpointName ->
             _state.value = IncomingConnectionState.Pending(endpointId, endpointName)
         }
     }

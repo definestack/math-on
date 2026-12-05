@@ -22,6 +22,7 @@ class FakeConnectionTransport : ConnectionTransport {
     private var peer: FakeConnectionTransport? = null
     private var onIncomingRequest: ((endpointId: String, endpointName: String) -> Unit)? = null
     private var onDeviceFound: ((endpointId: String, endpointName: String) -> Unit)? = null
+    private var onStartFailed: ((reason: String) -> Unit)? = null
 
     private var isHosting = false
     private var hasAccepted = false
@@ -32,15 +33,26 @@ class FakeConnectionTransport : ConnectionTransport {
         other.peer = this
     }
 
-    override fun startHosting(onIncomingRequest: (endpointId: String, endpointName: String) -> Unit) {
+    override fun startHosting(
+        onStartFailed: (reason: String) -> Unit,
+        onIncomingRequest: (endpointId: String, endpointName: String) -> Unit,
+    ) {
+        this.onStartFailed = onStartFailed
         this.onIncomingRequest = onIncomingRequest
+        this.onDeviceFound = null
         isHosting = true
         status.value = ConnectionStatus.CONNECTING
         peer?.let { discoveringPeer -> tryFireDiscovery(hostingSide = this, discoveringSide = discoveringPeer) }
     }
 
-    override fun startDiscovery(onDeviceFound: (endpointId: String, endpointName: String) -> Unit) {
+    override fun startDiscovery(
+        onStartFailed: (reason: String) -> Unit,
+        onDeviceFound: (endpointId: String, endpointName: String) -> Unit,
+    ) {
+        this.onStartFailed = onStartFailed
         this.onDeviceFound = onDeviceFound
+        this.onIncomingRequest = null
+        isHosting = false
         status.value = ConnectionStatus.CONNECTING
         peer?.let { hostingPeer -> tryFireDiscovery(hostingSide = hostingPeer, discoveringSide = this) }
     }
@@ -71,6 +83,7 @@ class FakeConnectionTransport : ConnectionTransport {
         val wasConnected = status.value == ConnectionStatus.CONNECTED
         onIncomingRequest = null
         onDeviceFound = null
+        onStartFailed = null
         isHosting = false
         dropLink()
         if (wasConnected) peer?.dropLink()
@@ -109,6 +122,15 @@ class FakeConnectionTransport : ConnectionTransport {
     /** Test-only: invokes the callback registered via [startHosting], as if a peer had requested to connect. */
     fun simulateIncomingRequestForTest(endpointId: String, endpointName: String) {
         onIncomingRequest?.invoke(endpointId, endpointName)
+    }
+
+    /**
+     * Test-only: fails the pending [startHosting]/[startDiscovery] call, as Nearby does when a
+     * permission is missing or Bluetooth is off -- status falls back to DISCONNECTED first.
+     */
+    fun simulateStartFailureForTest(reason: String = "MISSING_PERMISSION") {
+        status.value = ConnectionStatus.DISCONNECTED
+        onStartFailed?.invoke(reason)
     }
 
     /** Test-only: flips [connectionStatus] straight to [ConnectionStatus.DISCONNECTED], as if the peer dropped. */

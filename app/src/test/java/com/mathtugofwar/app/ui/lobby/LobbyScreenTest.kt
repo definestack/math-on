@@ -1,5 +1,7 @@
 package com.mathtugofwar.app.ui.lobby
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +23,105 @@ class LobbyScreenTest {
         composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
         composeRule.onNodeWithText("Host Game").assertExists()
         composeRule.onNodeWithText("Join Game").assertExists()
+    }
+
+    @Test
+    fun `a hosting start failure is shown and Host and Join are enabled again`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Host Game").performClick()
+        composeRule.onNodeWithText("Host Game").assertIsNotEnabled()
+
+        transport.simulateStartFailureForTest()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText("Couldn't start", substring = true)).assertExists()
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `after a failed host attempt, Join really joins instead of hosting`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Host Game").performClick()
+        transport.simulateStartFailureForTest()
+        composeRule.waitForIdle()
+
+        hostingPeer.startHosting { endpointId, _ -> hostingPeer.acceptConnection(endpointId) }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, connectedAsHost)
+        composeRule.onNode(hasText("Couldn't start", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a discovery start failure is shown and Host and Join are enabled again`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        transport.simulateStartFailureForTest()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText("Couldn't start", substring = true)).assertExists()
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `Nearby permissions are requested before hosting starts`() {
+        val transport = FakeConnectionTransport()
+        var pendingRequest: ((Boolean) -> Unit)? = null
+        composeRule.setContent {
+            LobbyScreen(transport = transport, requestPermissions = { pendingRequest = it }) {}
+        }
+
+        composeRule.onNodeWithText("Host Game").performClick()
+        // Nothing is registered with the transport while the permission prompt is up.
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
+        composeRule.onNodeWithText("Connect").assertDoesNotExist()
+
+        pendingRequest!!.invoke(true)
+        composeRule.waitForIdle()
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
+        composeRule.onNodeWithText("Connect").assertExists()
+    }
+
+    @Test
+    fun `denied Nearby permissions are explained and nothing starts`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent {
+            LobbyScreen(transport = transport, requestPermissions = { it(false) }) {}
+        }
+
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNode(hasText("permission", substring = true, ignoreCase = true)).assertExists()
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
+        composeRule.onNodeWithText("Connect").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back backs out of a chosen role so the other one can be picked`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Back").assertDoesNotExist()
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
+        composeRule.onNodeWithText("Connect").assertDoesNotExist()
     }
 
     // NOTE: amended from the brief's literal version, which called
