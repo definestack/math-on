@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+         The five permissions below are required by the play-services-nearby library
+         (Nearby Connections API) to advertise, discover, and connect to nearby devices over
+         Bluetooth/Wi-Fi for local two-player pairing. None of the underlying data (location,
+         device identifiers, nearby device info) is collected, stored, or used by this app for
+         any purpose beyond that local pairing handshake; see the spec's Play Store
+         data-safety note.
+    -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+
     <application
         android:allowBackup="true"
         android:icon="@android:drawable/sym_def_app_icon"
