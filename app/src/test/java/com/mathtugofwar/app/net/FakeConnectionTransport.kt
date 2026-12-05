@@ -1,8 +1,9 @@
 package com.mathtugofwar.app.net
 
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * In-memory test double for [ConnectionTransport]. Two instances are wired together with
@@ -12,7 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class FakeConnectionTransport : ConnectionTransport {
 
-    private val incoming = MutableSharedFlow<ByteArray>(replay = 1)
+    // Point-to-point mailbox: one producer (the peer's send), one consumer (this side's
+    // collector). Unbounded so send() never silently drops a message regardless of whether a
+    // collector is actively subscribed yet.
+    private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     private val status = MutableStateFlow(ConnectionStatus.DISCONNECTED)
 
     private var peer: FakeConnectionTransport? = null
@@ -32,16 +36,13 @@ class FakeConnectionTransport : ConnectionTransport {
         this.onIncomingRequest = onIncomingRequest
         isHosting = true
         status.value = ConnectionStatus.CONNECTING
-        peer?.notifyPeerStartedHosting()
+        peer?.let { discoveringPeer -> tryFireDiscovery(hostingSide = this, discoveringSide = discoveringPeer) }
     }
 
     override fun startDiscovery(onDeviceFound: (endpointId: String, endpointName: String) -> Unit) {
         this.onDeviceFound = onDeviceFound
         status.value = ConnectionStatus.CONNECTING
-        val hostingPeer = peer
-        if (hostingPeer != null && hostingPeer.isHosting) {
-            notifyDeviceFound(hostingPeer)
-        }
+        peer?.let { hostingPeer -> tryFireDiscovery(hostingSide = hostingPeer, discoveringSide = this) }
     }
 
     override fun acceptConnection(endpointId: String) {
@@ -54,10 +55,10 @@ class FakeConnectionTransport : ConnectionTransport {
     }
 
     override fun send(bytes: ByteArray) {
-        peer?.incoming?.tryEmit(bytes)
+        peer?.incoming?.trySend(bytes)
     }
 
-    override fun incomingMessages(): Flow<ByteArray> = incoming
+    override fun incomingMessages(): Flow<ByteArray> = incoming.receiveAsFlow()
 
     override fun connectionStatus(): Flow<ConnectionStatus> = status
 
@@ -66,17 +67,21 @@ class FakeConnectionTransport : ConnectionTransport {
         status.value = ConnectionStatus.DISCONNECTED
     }
 
-    /** Called on the peer that is already hosting when this transport starts discovering it. */
-    private fun notifyPeerStartedHosting() {
-        val discoveringPeer = peer ?: return
-        if (discoveringPeer.onDeviceFound != null) {
-            discoveringPeer.notifyDeviceFound(this)
+    /**
+     * Simulates discovery: once [hostingSide] is hosting and [discoveringSide] has registered a
+     * discovery callback, notifies the discoverer of the found device and the host of the
+     * resulting incoming connection request. Called from both [startHosting] and
+     * [startDiscovery] so it fires regardless of which one happens first.
+     */
+    private fun tryFireDiscovery(hostingSide: FakeConnectionTransport, discoveringSide: FakeConnectionTransport) {
+        val onDeviceFound = discoveringSide.onDeviceFound
+        if (hostingSide.isHosting && onDeviceFound != null) {
+            onDeviceFound("endpoint-${hostingSide.hashCode()}", "device-${hostingSide.hashCode()}")
+            hostingSide.onIncomingRequest?.invoke(
+                "endpoint-${discoveringSide.hashCode()}",
+                "device-${discoveringSide.hashCode()}",
+            )
         }
-    }
-
-    private fun notifyDeviceFound(hostingPeer: FakeConnectionTransport) {
-        onDeviceFound?.invoke("endpoint-${hostingPeer.hashCode()}", "device-${hostingPeer.hashCode()}")
-        hostingPeer.onIncomingRequest?.invoke("endpoint-${hashCode()}", "device-${hashCode()}")
     }
 
     private fun flipToConnectedIfBothAccepted() {
