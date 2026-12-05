@@ -111,6 +111,10 @@ class NearbyConnectionsTransport(
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
             if (result.status.isSuccess) {
                 connectedEndpointId = endpointId
+                // One peer per match: stop looking/being found now, which saves radio/battery and
+                // stops stray connection requests or found-device reports arriving mid-match.
+                connectionsClient.stopAdvertising()
+                connectionsClient.stopDiscovery()
                 _connectionStatus.value = ConnectionStatus.CONNECTED
             } else if (endpointId == connectedEndpointId || connectedEndpointId == null) {
                 // Only clear/overwrite status for the endpoint we actually track (or when nothing
@@ -144,6 +148,7 @@ class NearbyConnectionsTransport(
 
     override fun startHosting(onIncomingRequest: (endpointId: String, endpointName: String) -> Unit) {
         this.onIncomingRequest = onIncomingRequest
+        this.onDeviceFound = null
         _connectionStatus.value = ConnectionStatus.CONNECTING
         connectionsClient.startAdvertising(
             localEndpointName,
@@ -155,6 +160,9 @@ class NearbyConnectionsTransport(
 
     override fun startDiscovery(onDeviceFound: (endpointId: String, endpointName: String) -> Unit) {
         this.onDeviceFound = onDeviceFound
+        // The role is inferred from onIncomingRequest (see its declaration), so a leftover hosting
+        // callback from an earlier session would make this discoverer behave as a host forever.
+        this.onIncomingRequest = null
         _connectionStatus.value = ConnectionStatus.CONNECTING
         connectionsClient.startDiscovery(
             serviceId,
@@ -196,6 +204,10 @@ class NearbyConnectionsTransport(
         connectionsClient.stopDiscovery()
         connectedEndpointId?.let { connectionsClient.disconnectFromEndpoint(it) }
         connectedEndpointId = null
+        // Forget this session's role. A player who goes back to the lobby may pick the other role
+        // next time; a stale onIncomingRequest would make a former host's "Join" act as a host.
+        onIncomingRequest = null
+        onDeviceFound = null
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
     }
 

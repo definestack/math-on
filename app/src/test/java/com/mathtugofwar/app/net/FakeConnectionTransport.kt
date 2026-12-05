@@ -62,7 +62,21 @@ class FakeConnectionTransport : ConnectionTransport {
 
     override fun connectionStatus(): Flow<ConnectionStatus> = status
 
+    /**
+     * Hangs up: drops this side's link *and* the peer's, as a real disconnect would, and forgets
+     * this side's hosting/discovery role (mirroring NearbyConnectionsTransport.disconnect()), so
+     * the same instance can later pair again in either role.
+     */
     override fun disconnect() {
+        val wasConnected = status.value == ConnectionStatus.CONNECTED
+        onIncomingRequest = null
+        onDeviceFound = null
+        isHosting = false
+        dropLink()
+        if (wasConnected) peer?.dropLink()
+    }
+
+    private fun dropLink() {
         hasAccepted = false
         status.value = ConnectionStatus.DISCONNECTED
     }

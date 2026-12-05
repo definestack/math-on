@@ -66,4 +66,43 @@ class FakeConnectionTransportTest {
         assertEquals(listOf("first", "second"), collected.map { String(it) })
         job.cancel()
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `disconnect drops the link on both sides`() = runTest {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        guest.startDiscovery { endpointId, _ -> guest.acceptConnection(endpointId) }
+        assertEquals(ConnectionStatus.CONNECTED, guest.connectionStatus().first())
+
+        host.disconnect()
+
+        assertEquals(ConnectionStatus.DISCONNECTED, host.connectionStatus().first())
+        assertEquals(ConnectionStatus.DISCONNECTED, guest.connectionStatus().first())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `disconnect forgets the hosting role, so a former host can rejoin as a discoverer`() = runTest {
+        val a = FakeConnectionTransport()
+        val b = FakeConnectionTransport()
+        a.linkTo(b)
+        var staleHostRequests = 0
+        a.startHosting { endpointId, _ -> staleHostRequests++; a.acceptConnection(endpointId) }
+        b.startDiscovery { endpointId, _ -> b.acceptConnection(endpointId) }
+        val requestsWhileHosting = staleHostRequests
+        a.disconnect()
+
+        // The old hosting callback must not linger past disconnect()...
+        a.simulateIncomingRequestForTest("stray", "Stray")
+        assertEquals(requestsWhileHosting, staleHostRequests)
+
+        // ...and the roles can swap for a second pairing.
+        b.startHosting { endpointId, _ -> b.acceptConnection(endpointId) }
+        a.startDiscovery { endpointId, _ -> a.acceptConnection(endpointId) }
+        assertEquals(ConnectionStatus.CONNECTED, a.connectionStatus().first())
+        assertEquals(ConnectionStatus.CONNECTED, b.connectionStatus().first())
+    }
 }
