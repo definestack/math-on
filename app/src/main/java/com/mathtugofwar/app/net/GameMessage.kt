@@ -38,11 +38,9 @@ sealed interface GameMessage {
     object NewTeamRequest : GameMessage
 }
 
-private val json = Json
-
 /** Serializes this message to JSON bytes for transport. */
-fun GameMessage.encode(): ByteArray = json.encodeToString(GameMessage.serializer(), this).toByteArray()
+fun GameMessage.encode(): ByteArray = Json.encodeToString(GameMessage.serializer(), this).toByteArray()
 
 /** Deserializes a [GameMessage] from JSON bytes received over the transport. */
 fun decodeGameMessage(bytes: ByteArray): GameMessage =
-    json.decodeFromString(GameMessage.serializer(), bytes.decodeToString())
+    Json.decodeFromString(GameMessage.serializer(), bytes.decodeToString())
