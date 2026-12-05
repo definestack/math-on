@@ -49,6 +49,10 @@ private const val START_FAILED_MESSAGE =
  * so the next tap starts cleanly in either role. Denials and start failures are explained on
  * screen rather than only in logcat.
  *
+ * [localDisplayName], when given, is the name this phone advertises under (see
+ * [com.mathtugofwar.app.domain.friendlyDeviceName]), shown as "You are: ..." so the player can tell
+ * their friend which name to look for.
+ *
  * [requestPermissions] runs before any role is registered with the transport, and must call its
  * callback with whether every Nearby runtime permission is granted. The default grants at once
  * (for tests and previews); MainActivity supplies the real system prompt.
@@ -67,6 +71,7 @@ private const val START_FAILED_MESSAGE =
 @Composable
 fun LobbyScreen(
     transport: ConnectionTransport,
+    localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
     onConnected: (isHost: Boolean) -> Unit,
 ) {
@@ -120,6 +125,13 @@ fun LobbyScreen(
     }
 
     Column(modifier = Modifier.padding(16.dp)) {
+        localDisplayName?.let { name ->
+            Text(
+                text = "You are: $name",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         val canPickRole = isHost == null && !awaitingPermission
         Button(
             onClick = {

@@ -26,6 +26,12 @@ class LobbyScreenTest {
     }
 
     @Test
+    fun `the lobby shows this phone's friendly name so the friend knows what to look for`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport(), localDisplayName = "Fox 42") {} }
+        composeRule.onNodeWithText("You are: Fox 42").assertExists()
+    }
+
+    @Test
     fun `a hosting start failure is shown and Host and Join are enabled again`() {
         val transport = FakeConnectionTransport()
         composeRule.setContent { LobbyScreen(transport = transport) {} }

@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.mathtugofwar.app.domain.friendlyDeviceName
 import com.mathtugofwar.app.net.NearbyConnectionsTransport
 import com.mathtugofwar.app.net.nearbyRuntimePermissions
 import com.mathtugofwar.app.sound.AndroidSoundEffects
@@ -30,7 +31,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID)
+        // A fresh friendly name per launch (e.g. "Fox 42"): unlike Build.MODEL, it tells two
+        // identical phones apart in the pairing list and the host's confirmation dialog.
+        val displayName = friendlyDeviceName()
+        val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID, localEndpointName = displayName)
         val soundEffects = AndroidSoundEffects(this)
         setContent {
             MaterialTheme {
@@ -39,6 +43,7 @@ class MainActivity : ComponentActivity() {
                         transport = transport,
                         soundEffects = soundEffects,
                         onQuit = ::finish,
+                        localDisplayName = displayName,
                         requestPermissions = ::requestNearbyPermissions,
                     )
                 }

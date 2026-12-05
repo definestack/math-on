@@ -1,7 +1,6 @@
 package com.mathtugofwar.app.net
 
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
@@ -50,14 +49,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 class NearbyConnectionsTransport(
     context: Context,
     private val serviceId: String,
+    // The name this device advertises/requests connections under, i.e. what the other player sees
+    // in their device list and connection dialog. Callers should pass a per-launch friendly name
+    // (see friendlyDeviceName); the phone model alone can't tell two identical phones apart.
+    private val localEndpointName: String,
 ) : ConnectionTransport {
 
     private val connectionsClient: ConnectionsClient = Nearby.getConnectionsClient(context)
-
-    // The name this device advertises/requests connections under. Nearby requires some
-    // human-readable identifier here; the device model is a reasonable default since nothing
-    // upstream of this class supplies a player-chosen name.
-    private val localEndpointName: String = Build.MODEL ?: "Player"
 
     // Unbounded, like FakeConnectionTransport's mailbox: send() must never silently drop a
     // message regardless of whether a collector is actively subscribed to incomingMessages() yet.

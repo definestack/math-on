@@ -98,13 +98,15 @@ private sealed interface Screen {
  * running match is torn down and a modal "Connection lost" dialog offers "Back to Lobby" (hang up
  * cleanly and pair again) or "Quit" ([onQuit]). Nothing is left running on a frozen screen.
  *
- * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining.
+ * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining, and
+ * [localDisplayName] (the name [transport] advertises under) is shown there too.
  */
 @Composable
 fun MathTugOfWarApp(
     transport: ConnectionTransport,
     soundEffects: SoundEffects = NoOpSoundEffects,
     onQuit: () -> Unit = {},
+    localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
 ) {
     val appScope = rememberCoroutineScope()
@@ -245,6 +247,7 @@ fun MathTugOfWarApp(
     when (val current = screen) {
         Screen.Lobby -> LobbyScreen(
             transport = transport,
+            localDisplayName = localDisplayName,
             requestPermissions = requestPermissions,
             onConnected = { isHost ->
                 mySide = if (isHost) Side.HOST else Side.GUEST
