@@ -91,14 +91,15 @@ private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.
  * on the left, so the rope (with its flag marker) slides left as [mySide] pulls ahead. The first
  * time the match state reports a winner, [onMatchEnded] is called exactly once.
  *
- * The opponent's animal is not known to this screen, so the opposing trio is drawn as [myAnimal]
- * wearing the other team's neckerchief color.
+ * This player's trio is three [myAnimal]s; the opposing trio is three [opponentAnimal]s (the
+ * opponent's own roster pick). Each trio wears its own team's neckerchief color.
  */
 @Composable
 fun GameScreen(
     engine: GameEngine,
     mySide: Side,
     myAnimal: Animal,
+    opponentAnimal: Animal,
     myTier: DifficultyTier,
     onMatchEnded: (winner: Side) -> Unit,
 ) {
@@ -140,8 +141,10 @@ fun GameScreen(
         ) {
             RopeScene(
                 pullTowardMe = pullTowardMe,
-                myShape = critterShapeFor(myAnimal, teamColorFor(mySide)),
-                theirShape = critterShapeFor(myAnimal, teamColorFor(mySide.opponent())),
+                myAnimal = myAnimal,
+                myTeamColor = teamColorFor(mySide),
+                opponentAnimal = opponentAnimal,
+                opponentTeamColor = teamColorFor(mySide.opponent()),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -216,8 +219,10 @@ private fun PlankPanel(content: @Composable () -> Unit) {
 @Composable
 private fun RopeScene(
     pullTowardMe: Int,
-    myShape: CritterShape,
-    theirShape: CritterShape,
+    myAnimal: Animal,
+    myTeamColor: Color,
+    opponentAnimal: Animal,
+    opponentTeamColor: Color,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -252,14 +257,22 @@ private fun RopeScene(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom,
             ) {
-                CritterTrio(shape = myShape, mirrored = false)
+                CritterTrio(
+                    shape = critterShapeFor(myAnimal, myTeamColor),
+                    mirrored = false,
+                    modifier = Modifier.testTag("my-trio-$myAnimal"),
+                )
                 FlagMarker(
                     modifier = Modifier
                         .width(28.dp)
                         .height(CRITTER_SIZE + 24.dp)
                         .testTag("flag-marker"),
                 )
-                CritterTrio(shape = theirShape, mirrored = true)
+                CritterTrio(
+                    shape = critterShapeFor(opponentAnimal, opponentTeamColor),
+                    mirrored = true,
+                    modifier = Modifier.testTag("opponent-trio-$opponentAnimal"),
+                )
             }
         }
     }
@@ -267,9 +280,9 @@ private fun RopeScene(
 
 /** Three copies of [shape] leaning back on the rope; [mirrored] flips them to face left. */
 @Composable
-private fun CritterTrio(shape: CritterShape, mirrored: Boolean) {
+private fun CritterTrio(shape: CritterShape, mirrored: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.graphicsLayer { scaleX = if (mirrored) -1f else 1f },
+        modifier = modifier.graphicsLayer { scaleX = if (mirrored) -1f else 1f },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         repeat(3) {

@@ -45,7 +45,7 @@ class GameScreenTest {
         val transport = FakeConnectionTransport()
         val engine = GameEngine(transport, isHost = true, scope = engineScope)
         composeRule.setContent {
-            GameScreen(engine, Side.HOST, Animal.FOX, DifficultyTier.SPROUT, onMatchEnded = {})
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
         }
         val question = composeRule.onNodeWithTag("equation-text").fetchSemanticsNode()
             .config[SemanticsProperties.Text].first().text
@@ -65,7 +65,7 @@ class GameScreenTest {
         val transport = FakeConnectionTransport()
         val engine = GameEngine(transport, isHost = true, scope = engineScope)
         composeRule.setContent {
-            GameScreen(engine, Side.HOST, Animal.FOX, DifficultyTier.SPROUT, onMatchEnded = {})
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
         }
         val question = composeRule.onNodeWithTag("equation-text").fetchSemanticsNode()
             .config[SemanticsProperties.Text].first().text
@@ -92,6 +92,7 @@ class GameScreenTest {
                 engine,
                 Side.HOST,
                 Animal.FOX,
+                Animal.PENGUIN,
                 DifficultyTier.SPROUT,
                 onMatchEnded = {
                     ended = it
@@ -116,9 +117,21 @@ class GameScreenTest {
         val transport = FakeConnectionTransport()
         val engine = GameEngine(transport, isHost = true, scope = engineScope)
         composeRule.setContent {
-            GameScreen(engine, Side.HOST, Animal.FOX, DifficultyTier.SPROUT, onMatchEnded = {})
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
         }
         composeRule.onNodeWithTag("flag-marker").assertExists()
+    }
+
+    @Test
+    fun `the opponent's trio is drawn as the opponent's own pick, not a copy of mine`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        composeRule.onNodeWithTag("my-trio-${Animal.FOX}").assertExists()
+        composeRule.onNodeWithTag("opponent-trio-${Animal.PENGUIN}").assertExists()
+        composeRule.onNodeWithTag("opponent-trio-${Animal.FOX}").assertDoesNotExist()
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
