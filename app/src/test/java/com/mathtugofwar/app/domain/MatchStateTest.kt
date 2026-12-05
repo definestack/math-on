@@ -15,10 +15,17 @@ class MatchStateTest {
 
     @Test
     fun `host wins at positive threshold, guest wins at negative threshold`() {
+        // HOST wins at +WIN_THRESHOLD
         var state = MatchState()
         repeat(WIN_THRESHOLD) { state = state.applyCorrectAnswer(Side.HOST) }
         assertEquals(Side.HOST, state.winner)
         assertEquals(WIN_THRESHOLD, state.pullCount)
+
+        // GUEST wins at -WIN_THRESHOLD
+        state = MatchState()
+        repeat(WIN_THRESHOLD) { state = state.applyCorrectAnswer(Side.GUEST) }
+        assertEquals(Side.GUEST, state.winner)
+        assertEquals(-WIN_THRESHOLD, state.pullCount)
     }
 
     @Test
