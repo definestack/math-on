@@ -29,6 +29,7 @@ import com.mathtugofwar.app.ui.game.GameScreen
 import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
+import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -45,16 +46,30 @@ private sealed interface Screen {
     data object Lobby : Screen
     data object RosterPick : Screen
     data class DifficultyPick(val myAnimal: Animal) : Screen
+    data class WaitingForOpponent(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Result(val myAnimal: Animal, val myTier: DifficultyTier, val didWin: Boolean) : Screen
 }
 
 /**
- * The single navigation host: `Lobby -> RosterPick -> DifficultyPick -> Game -> Result`, all over
- * one [transport] for the whole app lifetime. Nothing after the lobby ever re-pairs.
+ * The single navigation host: `Lobby -> RosterPick -> DifficultyPick -> WaitingForOpponent ->
+ * Game -> Result`, all over one [transport] for the whole app lifetime. Nothing after the lobby
+ * re-pairs, except going back to the lobby after a lost connection.
  *
  * Roster picks: each side sends [GameMessage.RosterPick] as soon as it confirms, and never waits
  * for the opponent's. Their pick is drawn as soon as it arrives (see [MessageRouter]).
+ *
+ * Start handshake, for a match that follows a difficulty pick (the first match, and the first
+ * after "Choose New Team"). Kids pick at different speeds, so neither side may start alone. Like
+ * rematches, it follows the host's authority over matches:
+ * - After its pick, each side waits on [Screen.WaitingForOpponent]. The guest sends
+ *   [GameMessage.ReadyToStart] (GUEST) at once.
+ * - The host starts its match only once it has picked *and* the guest's ReadyToStart has arrived,
+ *   in whichever order, and then sends ReadyToStart (HOST) as the start signal.
+ * - The guest starts its match when that start signal arrives.
+ * So the host's match inbox is always open before the guest can send its first answer, and the
+ * guest's inbox is open before the host's first state update arrives. The guest's readiness is
+ * forgotten whenever a match starts or the players go back to pick a new team.
  *
  * Post-result handshake, which keeps both devices on the same screen:
  * - "Choose New Team" (either side): go to [Screen.RosterPick] and send
@@ -99,6 +114,8 @@ fun MathTugOfWarApp(
     var screen by remember { mutableStateOf<Screen>(Screen.Lobby) }
     var mySide by remember { mutableStateOf(Side.HOST) }
     var activeMatch by remember { mutableStateOf<ActiveMatch?>(null) }
+    // Host only: the guest has picked its difficulty for the upcoming match (start handshake).
+    var guestReady by remember { mutableStateOf(false) }
 
     // A match's engine lives from the moment its game starts until the next match starts (or the
     // players go back to pick a new team). Messages that trail in after the win, while this device
@@ -112,8 +129,36 @@ fun MathTugOfWarApp(
     fun goToNewTeam() {
         activeMatch?.cancel()
         activeMatch = null
+        guestReady = false
         router.closeMatchInbox()
         screen = Screen.RosterPick
+    }
+
+    /** Host only: both sides have picked, so start the match and give the guest the go-ahead. */
+    fun hostStartsHandshakeMatch(myAnimal: Animal, myTier: DifficultyTier) {
+        guestReady = false
+        startMatch(myAnimal, myTier)
+        router.send(GameMessage.ReadyToStart(Side.HOST))
+    }
+
+    fun onLocalDifficultyPicked(myAnimal: Animal, myTier: DifficultyTier) {
+        screen = Screen.WaitingForOpponent(myAnimal, myTier)
+        if (mySide == Side.HOST) {
+            if (guestReady) hostStartsHandshakeMatch(myAnimal, myTier)
+        } else {
+            router.send(GameMessage.ReadyToStart(Side.GUEST))
+        }
+    }
+
+    fun onRemoteReadyToStart(side: Side) {
+        val waiting = screen as? Screen.WaitingForOpponent
+        if (mySide == Side.HOST) {
+            if (side != Side.GUEST) return
+            guestReady = true
+            if (waiting != null) hostStartsHandshakeMatch(waiting.myAnimal, waiting.myTier)
+        } else if (side == Side.HOST && waiting != null) {
+            startMatch(waiting.myAnimal, waiting.myTier)
+        }
     }
 
     /** The current picks, if this side is in a game or on its result screen; null while picking. */
@@ -149,6 +194,7 @@ fun MathTugOfWarApp(
     fun onConnectionLost() {
         activeMatch?.cancel()
         activeMatch = null
+        guestReady = false
         router.closeMatchInbox()
         connectionLost = true
     }
@@ -158,6 +204,7 @@ fun MathTugOfWarApp(
         connectionLost = false
         activeMatch?.cancel()
         activeMatch = null
+        guestReady = false
         router.resetForNewConnection()
         screen = Screen.Lobby
         // Also clears the transport's hosting/discovery role, so this player may pick either one.
@@ -185,7 +232,11 @@ fun MathTugOfWarApp(
     // request's exact position in the incoming stream. The handlers only read and write the
     // remembered state holders above, so the captured instances always see current values.
     LaunchedEffect(router) {
-        router.run(onRematchRequest = ::onRemoteRematchRequest, onNewTeamRequest = ::onRemoteNewTeamRequest)
+        router.run(
+            onReadyToStart = ::onRemoteReadyToStart,
+            onRematchRequest = ::onRemoteRematchRequest,
+            onNewTeamRequest = ::onRemoteNewTeamRequest,
+        )
     }
 
     when (val current = screen) {
@@ -205,8 +256,10 @@ fun MathTugOfWarApp(
         )
 
         is Screen.DifficultyPick -> DifficultyPickScreen(
-            onPicked = { tier -> startMatch(current.myAnimal, tier) },
+            onPicked = { tier -> onLocalDifficultyPicked(current.myAnimal, tier) },
         )
+
+        is Screen.WaitingForOpponent -> WaitingForOpponentScreen()
 
         // startMatch always sets activeMatch before switching to Screen.Game. Keying on the match
         // gives every match a fresh GameScreen (fresh equation, fresh "match ended" latch), even
@@ -281,7 +334,8 @@ private class ActiveMatch(val engine: GameEngine, private val scope: CoroutineSc
  * So this router decodes every message first and dispatches it:
  * - [GameMessage.RosterPick] updates [opponentAnimal]. A later pick (after "Choose New Team")
  *   replaces the earlier one.
- * - [GameMessage.RematchRequest]/[GameMessage.NewTeamRequest] go to the navigation callbacks.
+ * - [GameMessage.ReadyToStart]/[GameMessage.RematchRequest]/[GameMessage.NewTeamRequest] go to
+ *   the navigation callbacks.
  * - Match traffic is forwarded to the current match's inbox, or dropped when no match is running.
  * - Undecodable bytes are dropped, so they can never crash an engine.
  *
@@ -329,11 +383,16 @@ private class MessageRouter(private val transport: ConnectionTransport) {
     }
 
     /** Routes the real transport's incoming messages until cancelled. */
-    suspend fun run(onRematchRequest: () -> Unit, onNewTeamRequest: () -> Unit) {
+    suspend fun run(
+        onReadyToStart: (Side) -> Unit,
+        onRematchRequest: () -> Unit,
+        onNewTeamRequest: () -> Unit,
+    ) {
         transport.incomingMessages().collect { bytes ->
             when (val message = runCatching { decodeGameMessage(bytes) }.getOrNull()) {
                 null -> Unit
                 is GameMessage.RosterPick -> _opponentAnimal.value = message.animal
+                is GameMessage.ReadyToStart -> onReadyToStart(message.side)
                 GameMessage.RematchRequest -> onRematchRequest()
                 GameMessage.NewTeamRequest -> onNewTeamRequest()
                 else -> matchInbox?.trySend(bytes)

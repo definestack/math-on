@@ -48,8 +48,59 @@ class NavigationTest {
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
+        // The guest player finishes picking too (start handshake: the host waits for this).
+        guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
+    }
+
+    @Test
+    fun `a host who picks first waits for the guest, then starts and signals the guest`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        pairAsHostAndPick(host, guest)
+
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
+        composeRule.onNodeWithTag("equation-text").assertDoesNotExist()
+
+        guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+        guest.awaitMessage { it == GameMessage.ReadyToStart(Side.HOST) }
+    }
+
+    @Test
+    fun `a guest who picks first is remembered, so the host starts as soon as it picks`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        composeRule.onNodeWithText("Host Game").performClick()
+        host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
+        composeRule.onNodeWithText("Connect").performClick()
+        guest.acceptConnection("host-endpoint")
+        composeRule.waitForIdle()
+
+        // The guest is ready while the host is still choosing its team.
+        guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        guest.awaitMessage { it == GameMessage.ReadyToStart(Side.HOST) }
+        // The guest answers only after the start signal, and every answer lands in the match.
+        repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Rematch").assertExists()
     }
 
     @Test
@@ -201,6 +252,10 @@ class NavigationTest {
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
+        // The guest's readiness for the previous match does not carry over to this one.
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
+        guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
         composeRule.onNodeWithText("Rematch").assertDoesNotExist()
@@ -221,6 +276,12 @@ class NavigationTest {
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
+        // Start handshake: the guest announces it is ready, then waits for the host's go-ahead.
+        host.awaitMessage { it == GameMessage.ReadyToStart(Side.GUEST) }
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
+        composeRule.onNodeWithTag("equation-text").assertDoesNotExist()
+        host.send(GameMessage.ReadyToStart(Side.HOST).encode())
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("equation-text").assertExists()
 
         // The host (match authority) reports its win.
@@ -309,7 +370,22 @@ class NavigationTest {
         composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
     }
 
-    private fun reachGameScreenAsHost(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
+    @Test
+    fun `a drop while waiting for the opponent to finish picking shows the connection-lost dialog`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        pairAsHostAndPick(host, guest)
+
+        guest.disconnect()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connection lost").assertExists()
+    }
+
+    /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */
+    private fun pairAsHostAndPick(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
         composeRule.onNodeWithText("Host Game").performClick()
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
@@ -318,6 +394,14 @@ class NavigationTest {
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun reachGameScreenAsHost(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
+        pairAsHostAndPick(host, guest)
+        // The (simulated) guest finishes picking too, which lets the host start the match.
+        guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("equation-text").assertExists()
     }
 
