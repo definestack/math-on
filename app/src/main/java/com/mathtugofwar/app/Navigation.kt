@@ -1,5 +1,8 @@
 package com.mathtugofwar.app
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,6 +16,8 @@ import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.net.ConnectionTransport
+import com.mathtugofwar.app.net.ConnectionUiState
+import com.mathtugofwar.app.net.DisconnectWatcher
 import com.mathtugofwar.app.net.GameEngine
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
@@ -72,12 +77,24 @@ private sealed interface Screen {
  * Stale traffic: each match reads from its own fresh inbox, opened by [MessageRouter.openMatchInbox]
  * at the exact moment the match starts, and closed when the players go back to pick a new team. So
  * nothing the opponent sent before a match started can leak into it.
+ *
+ * Losing the connection: once past the lobby, a [DisconnectWatcher] watches the link. When an
+ * established connection drops (the peer hung up, walked out of range, or its app died), the
+ * running match is torn down and a modal "Connection lost" dialog offers "Back to Lobby" (hang up
+ * cleanly and pair again) or "Quit" ([onQuit]). Nothing is left running on a frozen screen.
  */
 @Composable
-fun MathTugOfWarApp(transport: ConnectionTransport, soundEffects: SoundEffects = NoOpSoundEffects) {
+fun MathTugOfWarApp(
+    transport: ConnectionTransport,
+    soundEffects: SoundEffects = NoOpSoundEffects,
+    onQuit: () -> Unit = {},
+) {
     val appScope = rememberCoroutineScope()
     val router = remember(transport) { MessageRouter(transport) }
     val opponentAnimal by router.opponentAnimal.collectAsState()
+    // Collects on appScope, so it stops when this composition leaves.
+    val disconnectWatcher = remember(transport) { DisconnectWatcher(transport, appScope) }
+    var connectionLost by remember { mutableStateOf(false) }
 
     var screen by remember { mutableStateOf<Screen>(Screen.Lobby) }
     var mySide by remember { mutableStateOf(Side.HOST) }
@@ -126,6 +143,41 @@ fun MathTugOfWarApp(transport: ConnectionTransport, soundEffects: SoundEffects =
 
     fun onRemoteNewTeamRequest() {
         if (currentPicks() != null) goToNewTeam()
+    }
+
+    /** The link dropped past the lobby: stop the match dead and ask the player what to do. */
+    fun onConnectionLost() {
+        activeMatch?.cancel()
+        activeMatch = null
+        router.closeMatchInbox()
+        connectionLost = true
+    }
+
+    /** Hangs up cleanly and starts over at pairing, over the same transport. */
+    fun backToLobby() {
+        connectionLost = false
+        activeMatch?.cancel()
+        activeMatch = null
+        router.resetForNewConnection()
+        screen = Screen.Lobby
+        // Also clears the transport's hosting/discovery role, so this player may pick either one.
+        transport.disconnect()
+    }
+
+    // Only a drop of an *established* link counts. DISCONNECTED is also the starting state (and
+    // what a failed lobby attempt falls back to), so a bare DISCONNECTED is not a lost connection.
+    LaunchedEffect(disconnectWatcher) {
+        var wasConnected = false
+        disconnectWatcher.state.collect { state ->
+            when (state) {
+                ConnectionUiState.Connected -> wasConnected = true
+                ConnectionUiState.Disconnected -> {
+                    if (wasConnected && screen != Screen.Lobby) onConnectionLost()
+                    wasConnected = false
+                }
+                ConnectionUiState.Reconnecting -> Unit
+            }
+        }
     }
 
     // Started once per router. The handlers run synchronously, inside the router's processing of
@@ -186,6 +238,17 @@ fun MathTugOfWarApp(transport: ConnectionTransport, soundEffects: SoundEffects =
                 goToNewTeam()
                 router.send(GameMessage.NewTeamRequest)
             },
+        )
+    }
+
+    if (connectionLost) {
+        AlertDialog(
+            // Modal on purpose: back/outside taps don't dismiss it; there is no screen to go back to.
+            onDismissRequest = {},
+            title = { Text("Connection lost") },
+            text = { Text("The other phone disconnected.") },
+            confirmButton = { TextButton(onClick = { backToLobby() }) { Text("Back to Lobby") } },
+            dismissButton = { TextButton(onClick = onQuit) { Text("Quit") } },
         )
     }
 }
@@ -251,6 +314,12 @@ private class MessageRouter(private val transport: ConnectionTransport) {
         val inbox = Channel<ByteArray>(Channel.UNLIMITED)
         matchInbox = inbox
         return MatchTransport(transport, inbox)
+    }
+
+    /** Forgets everything about the previous connection's opponent, ready to pair again. */
+    fun resetForNewConnection() {
+        closeMatchInbox()
+        _opponentAnimal.value = null
     }
 
     /** Closes the current match's inbox. Match traffic is dropped until the next [openMatchInbox]. */

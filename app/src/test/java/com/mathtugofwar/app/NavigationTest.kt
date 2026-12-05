@@ -1,6 +1,7 @@
 package com.mathtugofwar.app
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -236,6 +237,76 @@ class NavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("equation-text").assertExists()
         composeRule.onNodeWithText("Rematch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a dropped connection mid-game shows a recoverable dialog and stops the match`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        reachGameScreenAsHost(host, guest)
+
+        host.simulateDisconnectForTest()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connection lost").assertExists()
+        composeRule.onNodeWithText("Back to Lobby").assertExists()
+        // The dead match is torn down: traffic that trails in can no longer finish it.
+        repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Rematch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the peer hanging up mid-game shows the connection-lost dialog`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        reachGameScreenAsHost(host, guest)
+
+        guest.disconnect()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connection lost").assertExists()
+    }
+
+    @Test
+    fun `Back to Lobby after a dropped connection lets the players pair again`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        reachGameScreenAsHost(host, guest)
+        host.simulateDisconnectForTest()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Back to Lobby").performClick()
+
+        composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+        // A full second pairing works over the same transport, back to a fresh roster pick.
+        composeRule.onNodeWithText("Host Game").performClick()
+        host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
+        composeRule.onNodeWithText("Connect").performClick()
+        guest.acceptConnection("host-endpoint")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").assertExists()
+        composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a drop while still in the lobby shows no connection-lost dialog`() {
+        val host = FakeConnectionTransport()
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        host.simulateDisconnectForTest()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
     }
 
     private fun reachGameScreenAsHost(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
