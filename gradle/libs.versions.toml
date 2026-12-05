@@ -3,12 +3,14 @@ agp = "8.12.0"
 kotlin = "2.1.20"
 composeBom = "2025.01.00"
 kotlinxSerializationJson = "1.7.3"
+kotlinxCoroutines = "1.7.3"
 playServicesNearby = "19.3.0"
 junit = "4.13.2"
 robolectric = "4.14.1"
 
 [libraries]
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 play-services-nearby = { group = "com.google.android.gms", name = "play-services-nearby", version.ref = "playServicesNearby" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
