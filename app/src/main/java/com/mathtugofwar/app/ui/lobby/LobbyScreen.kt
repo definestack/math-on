@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,48 +26,64 @@ import com.mathtugofwar.app.net.IncomingConnectionState
 /**
  * The pre-game screen: one device hosts, the other discovers and joins over [transport].
  *
- * An [IncomingConnectionGate] is created as soon as this screen appears -- not only once "Host
- * Game" is tapped -- so an incoming pairing request is always gated behind the confirm dialog
- * rather than auto-connecting, regardless of which button the local player has tapped so far.
- * Tapping "Host Game" or "Join Game" only records which role this device is playing (and, for
- * "Join Game", starts discovery) so that choice can be threaded through to [onConnected] once
- * [ConnectionTransport.connectionStatus] reports [ConnectionStatus.CONNECTED].
+ * The role buttons are mutually exclusive and one-shot: tapping either "Host Game" or "Join
+ * Game" locks in [isHost] and disables both buttons, so the recorded role can never be flipped by
+ * a later tap and a role is only ever registered with [transport] once.
+ *
+ * "Host Game" is the only thing that constructs an [IncomingConnectionGate] (which is what
+ * actually calls [ConnectionTransport.startHosting]). This matters beyond this screen: the real
+ * [com.mathtugofwar.app.net.NearbyConnectionsTransport] decides its own host/discoverer role
+ * purely from whether `onIncomingRequest` (set by `startHosting`) is non-null -- so a device must
+ * never call `startHosting` unless the player actually chose to host, or a "Join Game" tap would
+ * always be mistaken for hosting and could never request a connection.
+ *
+ * [onConnected] fires at most once per screen instance, the first time
+ * [ConnectionTransport.connectionStatus] reports [ConnectionStatus.CONNECTED] after a role has
+ * been chosen.
  */
 @Composable
 fun LobbyScreen(transport: ConnectionTransport, onConnected: (isHost: Boolean) -> Unit) {
-    val gate = remember { IncomingConnectionGate(transport) }
-    val incomingState by gate.state.collectAsState()
-
     var isHost by remember { mutableStateOf<Boolean?>(null) }
+    var gate by remember { mutableStateOf<IncomingConnectionGate?>(null) }
     val discoveredEndpoints = remember { mutableStateListOf<Pair<String, String>>() }
+
+    var pendingState by remember { mutableStateOf<IncomingConnectionState>(IncomingConnectionState.Idle) }
+    LaunchedEffect(gate) {
+        gate?.state?.collect { pendingState = it }
+    }
 
     val connectionStatus by produceState(initialValue = ConnectionStatus.DISCONNECTED, transport) {
         transport.connectionStatus().collect { value = it }
     }
 
+    var hasFiredOnConnected by remember { mutableStateOf(false) }
     LaunchedEffect(connectionStatus, isHost) {
         val hostChoice = isHost
-        if (connectionStatus == ConnectionStatus.CONNECTED && hostChoice != null) {
+        if (!hasFiredOnConnected && connectionStatus == ConnectionStatus.CONNECTED && hostChoice != null) {
+            hasFiredOnConnected = true
             onConnected(hostChoice)
         }
     }
 
     Column(modifier = Modifier.padding(16.dp)) {
         Button(
-            onClick = { isHost = true },
+            onClick = {
+                isHost = true
+                gate = IncomingConnectionGate(transport)
+            },
+            enabled = isHost == null,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Host Game")
         }
         Button(
             onClick = {
-                if (isHost != false) {
-                    isHost = false
-                    transport.startDiscovery { endpointId, endpointName ->
-                        discoveredEndpoints.add(endpointId to endpointName)
-                    }
+                isHost = false
+                transport.startDiscovery { endpointId, endpointName ->
+                    discoveredEndpoints.add(endpointId to endpointName)
                 }
             },
+            enabled = isHost == null,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Join Game")
@@ -87,14 +102,15 @@ fun LobbyScreen(transport: ConnectionTransport, onConnected: (isHost: Boolean) -
         }
     }
 
-    val pending = incomingState as? IncomingConnectionState.Pending
-    if (pending != null) {
+    val pending = pendingState as? IncomingConnectionState.Pending
+    val currentGate = gate
+    if (pending != null && currentGate != null) {
         AlertDialog(
-            onDismissRequest = { gate.reject() },
+            onDismissRequest = { currentGate.reject() },
             title = { Text("Connection request") },
             text = { Text(pending.endpointName) },
-            confirmButton = { TextButton(onClick = { gate.accept() }) { Text("Connect") } },
-            dismissButton = { TextButton(onClick = { gate.reject() }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { currentGate.accept() }) { Text("Connect") } },
+            dismissButton = { TextButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
         )
     }
 }
