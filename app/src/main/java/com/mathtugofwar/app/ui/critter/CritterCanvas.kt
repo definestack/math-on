@@ -11,8 +11,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.EarShape
+import com.mathtugofwar.app.domain.EyeStyle
 import com.mathtugofwar.app.domain.FeatureSpec
 import com.mathtugofwar.app.domain.TailShape
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Degrees a critter rotates around its grip point while bracing in a match. */
 private const val LEANING_ROTATION_DEGREES = -9f
@@ -42,6 +45,7 @@ fun Critter(shape: CritterShape, leaning: Boolean = false, modifier: Modifier = 
             drawEars(shape.earShape, bodyLeft, bodyTop, bodySize)
             drawBody(shape.bodyColor, bodyLeft, bodyTop, bodySize)
             drawFeatures(shape.features, bodyLeft, bodyTop, bodySize)
+            drawEyes(shape.eyeStyle, bodyLeft, bodyTop, bodySize)
             drawNeckerchief(shape.neckerchiefColor, bodyLeft, bodyTop, bodySize)
         }
     }
@@ -277,4 +281,41 @@ private fun DrawScope.drawNeckerchief(color: Color, left: Float, top: Float, bod
         radius = bodySize.width * 0.04f,
         center = Offset(centerX, chinY),
     )
+}
+
+/**
+ * Draws sparkly star-shaped eyes when [eyeStyle] is [EyeStyle.STAR], used for the winner's
+ * celebration on the result screen. [EyeStyle.NORMAL] draws nothing extra, leaving the critter's
+ * face exactly as it was before [EyeStyle] existed.
+ */
+private fun DrawScope.drawEyes(eyeStyle: EyeStyle, left: Float, top: Float, bodySize: Size) {
+    if (eyeStyle != EyeStyle.STAR) return
+
+    val faceCenterX = left + bodySize.width * 0.5f
+    val eyeY = top + bodySize.height * 0.42f
+    val eyeOffsetX = bodySize.width * 0.16f
+    val starOuterRadius = bodySize.width * 0.09f
+
+    listOf(faceCenterX - eyeOffsetX, faceCenterX + eyeOffsetX).forEach { eyeX ->
+        drawPath(
+            path = starPath(center = Offset(eyeX, eyeY), outerRadius = starOuterRadius),
+            color = Color(0xFFFFD700),
+        )
+    }
+}
+
+/** Builds a 5-pointed star [Path] centered at [center], used for [EyeStyle.STAR] eyes. */
+private fun starPath(center: Offset, outerRadius: Float, points: Int = 5): Path {
+    val innerRadius = outerRadius * 0.45f
+    val angleStep = Math.PI / points
+    return Path().apply {
+        for (i in 0 until points * 2) {
+            val radius = if (i % 2 == 0) outerRadius else innerRadius
+            val angle = -Math.PI / 2 + i * angleStep
+            val x = center.x + (radius * cos(angle)).toFloat()
+            val y = center.y + (radius * sin(angle)).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
 }

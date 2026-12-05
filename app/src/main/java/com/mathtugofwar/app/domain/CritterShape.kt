@@ -20,6 +20,12 @@ enum class TailShape {
     RINGED,
 }
 
+/** The style a critter's eyes are drawn in. [STAR] is used for the result screen's winner. */
+enum class EyeStyle {
+    NORMAL,
+    STAR,
+}
+
 /** A small, named visual detail that makes a critter recognizable as its species. */
 sealed class FeatureSpec {
     data class MuzzlePatch(val color: Color) : FeatureSpec()
@@ -45,6 +51,7 @@ data class CritterShape(
     val tailShape: TailShape?,
     val neckerchiefColor: Color,
     val features: List<FeatureSpec>,
+    val eyeStyle: EyeStyle = EyeStyle.NORMAL,
 )
 
 private val TAN_MUZZLE = Color(0xFFD2B48C)
