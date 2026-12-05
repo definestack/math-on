@@ -91,4 +91,14 @@ class FakeConnectionTransport : ConnectionTransport {
             connectedPeer.status.value = ConnectionStatus.CONNECTED
         }
     }
+
+    /** Test-only: invokes the callback registered via [startHosting], as if a peer had requested to connect. */
+    fun simulateIncomingRequestForTest(endpointId: String, endpointName: String) {
+        onIncomingRequest?.invoke(endpointId, endpointName)
+    }
+
+    /** Test-only: flips [connectionStatus] straight to [ConnectionStatus.DISCONNECTED], as if the peer dropped. */
+    fun simulateDisconnectForTest() {
+        status.value = ConnectionStatus.DISCONNECTED
+    }
 }
