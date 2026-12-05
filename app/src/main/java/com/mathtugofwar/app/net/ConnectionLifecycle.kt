@@ -58,18 +58,24 @@ sealed class ConnectionUiState {
  * Watches [ConnectionTransport.connectionStatus] and surfaces it as [ConnectionUiState], so a
  * screen can show a recoverable "connection lost" dialog instead of freezing on a stale screen.
  *
- * There is no owning [CoroutineScope] passed in here, so [transport]'s status flow is collected
- * on [Dispatchers.Unconfined]: that dispatcher resumes the collector inline, on whatever thread
- * updates the status, so [state] reflects every change synchronously -- no dependency on a test
- * dispatcher or `advanceUntilIdle()`, and no long-lived background coroutine to manage.
+ * [scope] defaults to a bare [Dispatchers.Unconfined] scope with no owner, so the brief's mandated
+ * `DisconnectWatcher(transport)` call site keeps compiling unchanged: that dispatcher resumes the
+ * collector inline, on whatever thread updates the status, so [state] reflects every change
+ * synchronously -- no dependency on a test dispatcher or `advanceUntilIdle()`. A caller that does
+ * have a lifecycle-scoped [CoroutineScope] (e.g. a ViewModel's `viewModelScope`) should pass it in
+ * instead, so cancelling that scope stops this collector -- otherwise, since nothing else here can
+ * cancel it, every instance leaks a collector for the process lifetime.
  */
-class DisconnectWatcher(private val transport: ConnectionTransport) {
+class DisconnectWatcher(
+    private val transport: ConnectionTransport,
+    scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+) {
 
     private val _state = MutableStateFlow<ConnectionUiState>(ConnectionUiState.Disconnected)
     val state: StateFlow<ConnectionUiState> = _state.asStateFlow()
 
     init {
-        CoroutineScope(Dispatchers.Unconfined).launch {
+        scope.launch {
             transport.connectionStatus().collect { status ->
                 when (status) {
                     ConnectionStatus.DISCONNECTED -> _state.value = ConnectionUiState.Disconnected
