@@ -1,6 +1,6 @@
 package com.mathtugofwar.app.ui.game
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,10 +35,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
@@ -192,12 +192,20 @@ private fun Operator.symbol(): String = when (this) {
     Operator.DIVIDE -> "÷"
 }
 
+/** Fraction of [RopeScene]'s width/height where the rope's fixed grip anchors sit. */
+private const val ANCHOR_WIDTH_FRACTION = 0.16f
+private const val ANCHOR_HEIGHT_FRACTION = 0.55f
+
+/** How far below the straight line between anchors the rope's sag control point sits. */
+private const val SAG_HEIGHT_FRACTION = 0.25f
+
 /**
- * Two critter trios gripping a rope, with a hand-drawn flag marking the rope's center.
+ * Two critter trios gripping a rope that sags between them, with a hand-drawn flag riding the
+ * rope's curve.
  *
- * The whole rope assembly (rope, both trios, and the flag) slides horizontally by an amount
- * proportional to [pullTowardMe]: fully pulled to this player's side (left) at +[WIN_THRESHOLD],
- * fully to the opponent's side (right) at -[WIN_THRESHOLD].
+ * Both trios stay planted at their own side. Only the flag/knot moves: its position along the
+ * rope's curve is driven by [pullTowardMe], sliding toward this player's side (left) as it grows
+ * toward +[WIN_THRESHOLD], and toward the opponent's side (right) toward -[WIN_THRESHOLD].
  */
 @Composable
 private fun RopeScene(
@@ -208,57 +216,80 @@ private fun RopeScene(
     opponentTeamColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val pullFraction by animateFloatAsState(
+        targetValue = pullTowardMe.toFloat() / WIN_THRESHOLD,
+        label = "rope-pull-fraction",
+    )
+
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        // At the win threshold the flag travels a quarter of the scene width off center.
-        val maxTravel: Dp = maxWidth / 4
-        val targetOffset = -maxTravel * (pullTowardMe.toFloat() / WIN_THRESHOLD)
-        val ropeOffset by animateDpAsState(targetValue = targetOffset, label = "rope-offset")
+        val sceneHeight = CRITTER_SIZE + 24.dp
+        val leftAnchor = Offset(maxWidth.value * ANCHOR_WIDTH_FRACTION, sceneHeight.value * ANCHOR_HEIGHT_FRACTION)
+        val rightAnchor = Offset(
+            maxWidth.value * (1f - ANCHOR_WIDTH_FRACTION),
+            sceneHeight.value * ANCHOR_HEIGHT_FRACTION,
+        )
+        val sagControl = Offset(
+            maxWidth.value * 0.5f,
+            sceneHeight.value * ANCHOR_HEIGHT_FRACTION + sceneHeight.value * SAG_HEIGHT_FRACTION,
+        )
+        // t=0 at the fixed left (my) anchor, t=1 at the fixed right (opponent) anchor; the flag
+        // sits centered when tied and slides toward whichever side is ahead.
+        val t = 0.5f - 0.5f * pullFraction
+        val flagPoint = quadraticBezier(t, leftAnchor, sagControl, rightAnchor)
+        val flagSize = 28.dp
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(CRITTER_SIZE + 24.dp)
-                .offset(x = ropeOffset),
-            contentAlignment = Alignment.Center,
+                .height(sceneHeight),
         ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(CRITTER_SIZE + 24.dp),
-            ) {
-                val ropeY = size.height * 0.62f
-                drawLine(
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val ropePath = Path().apply {
+                    moveTo(size.width * ANCHOR_WIDTH_FRACTION, size.height * ANCHOR_HEIGHT_FRACTION)
+                    quadraticTo(
+                        size.width * 0.5f,
+                        size.height * ANCHOR_HEIGHT_FRACTION + size.height * SAG_HEIGHT_FRACTION,
+                        size.width * (1f - ANCHOR_WIDTH_FRACTION),
+                        size.height * ANCHOR_HEIGHT_FRACTION,
+                    )
+                }
+                drawPath(
+                    path = ropePath,
                     color = RopeColor,
-                    start = Offset(-size.width, ropeY),
-                    end = Offset(size.width * 2f, ropeY),
-                    strokeWidth = 6.dp.toPx(),
-                    cap = StrokeCap.Round,
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                CritterTrio(
-                    shape = critterShapeFor(myAnimal, myTeamColor),
-                    mirrored = false,
-                    modifier = Modifier.testTag("my-trio-$myAnimal"),
-                )
-                FlagMarker(
-                    modifier = Modifier
-                        .width(28.dp)
-                        .height(CRITTER_SIZE + 24.dp)
-                        .testTag("flag-marker"),
-                )
-                CritterTrio(
-                    shape = critterShapeFor(opponentAnimal, opponentTeamColor),
-                    mirrored = true,
-                    modifier = Modifier.testTag("opponent-trio-$opponentAnimal"),
-                )
-            }
+            CritterTrio(
+                shape = critterShapeFor(myAnimal, myTeamColor),
+                mirrored = false,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .testTag("my-trio-$myAnimal"),
+            )
+            CritterTrio(
+                shape = critterShapeFor(opponentAnimal, opponentTeamColor),
+                mirrored = true,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .testTag("opponent-trio-$opponentAnimal"),
+            )
+            FlagMarker(
+                modifier = Modifier
+                    .offset(x = (flagPoint.x - flagSize.value / 2f).dp, y = (flagPoint.y - sceneHeight.value / 2f).dp)
+                    .size(width = flagSize, height = sceneHeight)
+                    .testTag("flag-marker"),
+            )
         }
     }
+}
+
+/** A point at parameter [t] (0..1) along the quadratic Bézier curve from [p0] through [p1] to [p2]. */
+private fun quadraticBezier(t: Float, p0: Offset, p1: Offset, p2: Offset): Offset {
+    val u = 1 - t
+    return Offset(
+        x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y = u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+    )
 }
 
 /** Three copies of [shape] leaning back on the rope; [mirrored] flips them to face left. */

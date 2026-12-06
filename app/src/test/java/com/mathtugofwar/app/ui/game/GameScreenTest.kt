@@ -134,6 +134,26 @@ class GameScreenTest {
         composeRule.onNodeWithTag("opponent-trio-${Animal.FOX}").assertDoesNotExist()
     }
 
+    @Test
+    fun `critter trios stay planted while the flag slides as pulls accumulate`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.BUNNY, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val myTrioBefore = bounds("my-trio-${Animal.FOX}")
+        val opponentTrioBefore = bounds("opponent-trio-${Animal.BUNNY}")
+        val flagBefore = bounds("flag-marker")
+
+        repeat(5) { engine.submitCorrectAnswer() }
+        composeRule.waitForIdle()
+
+        assertEquals(myTrioBefore, bounds("my-trio-${Animal.FOX}"))
+        assertEquals(opponentTrioBefore, bounds("opponent-trio-${Animal.BUNNY}"))
+        assertNotEquals(flagBefore.left, bounds("flag-marker").left)
+    }
+
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
     private fun solveSproutQuestion(question: String): Int {
         val match = Regex("""(\d+)\s*([+−-])\s*(\d+)""").find(question)
