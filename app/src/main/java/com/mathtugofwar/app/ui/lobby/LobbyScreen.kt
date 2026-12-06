@@ -167,7 +167,7 @@ fun LobbyScreen(
         ) {
             Text("Join Game")
         }
-        Button(onClick = onPlayComputer, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onPlayComputer, enabled = canPickRole, modifier = Modifier.fillMaxWidth()) {
             Text("Play vs Computer")
         }
 

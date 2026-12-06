@@ -29,6 +29,12 @@ import kotlin.random.Random
  * answer, host's or guest's) and re-paces [ramp] on each one, so the ramp shortens on either
  * side's pulls, not just the computer's own.
  *
+ * [send] also watches for an outbound [GameMessage.NewTeamRequest] (sent when either side taps
+ * "Choose New Team") and re-announces the guest handshake exactly as [init] does. Without this,
+ * `Navigation.kt`'s `guestReady` flag -- cleared by "Choose New Team" -- would never be set again
+ * for a solo session, since nothing else ever re-sends a real guest's `ReadyToStart`, leaving the
+ * player stuck on `WaitingForOpponentScreen` after their next difficulty pick.
+ *
  * [scope]'s ramp timer never completes on its own, by design. In production, [scope] is a
  * long-lived scope (e.g. the app's own) that nothing ever joins on, so this is never an issue. In
  * tests under `runTest`, pass `backgroundScope` rather than `this`/`this + Job()`: `runTest` tries
@@ -48,16 +54,22 @@ class ComputerOpponentTransport(
     private var rampJob: Job? = null
 
     init {
-        incoming.trySend(GameMessage.RosterPick(Side.GUEST, Animal.entries.random(random)).encode())
-        incoming.trySend(GameMessage.ReadyToStart(Side.GUEST).encode())
+        announceGuestHandshake()
         startRamp()
     }
 
     override fun send(bytes: ByteArray) {
-        val message = runCatching { decodeGameMessage(bytes) }.getOrNull()
-        if (message is GameMessage.MatchStateUpdate) {
-            ramp.onPull()
+        when (val message = runCatching { decodeGameMessage(bytes) }.getOrNull()) {
+            is GameMessage.MatchStateUpdate -> ramp.onPull()
+            GameMessage.NewTeamRequest -> announceGuestHandshake()
+            else -> Unit
         }
+    }
+
+    /** Synthesizes the guest-side handshake a real guest would send on joining. */
+    private fun announceGuestHandshake() {
+        incoming.trySend(GameMessage.RosterPick(Side.GUEST, Animal.entries.random(random)).encode())
+        incoming.trySend(GameMessage.ReadyToStart(Side.GUEST).encode())
     }
 
     /** Resets [ramp] to its baseline and restarts the timer so the next tick waits the fresh interval. */

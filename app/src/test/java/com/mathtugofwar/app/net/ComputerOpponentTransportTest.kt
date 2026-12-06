@@ -83,6 +83,32 @@ class ComputerOpponentTransportTest {
         assertEquals(2500L, computer.currentRampIntervalMsForTest())
     }
 
+    // Regression for a review finding: Choose New Team sends GameMessage.NewTeamRequest, clearing
+    // guestReady in Navigation.kt. Without a fresh RosterPick/ReadyToStart, the next
+    // DifficultyPickScreen -> WaitingForOpponentScreen transition hangs forever, since nothing
+    // would ever set guestReady back to true for a solo session.
+    @Test
+    fun `re-announces a roster pick and ready-to-start after a NewTeamRequest`() = runTest {
+        val computer = ComputerOpponentTransport(scope = backgroundScope)
+        // Drain and discard the RosterPick/ReadyToStart that init {} already sent, with a
+        // throwaway collector, before listening for the NewTeamRequest's own re-announcement.
+        val initial = mutableListOf<GameMessage>()
+        val initialJob = launch { computer.incomingMessages().collect { initial += decodeGameMessage(it) } }
+        runCurrent()
+        initialJob.cancel()
+
+        val messages = mutableListOf<GameMessage>()
+        val job = launch { computer.incomingMessages().collect { messages += decodeGameMessage(it) } }
+        computer.send(GameMessage.NewTeamRequest.encode())
+        runCurrent()
+        job.cancel()
+
+        val pick = messages.filterIsInstance<GameMessage.RosterPick>().single()
+        assertEquals(Side.GUEST, pick.side)
+        assertTrue(pick.animal in Animal.entries)
+        assertTrue(messages.contains(GameMessage.ReadyToStart(Side.GUEST)))
+    }
+
     @Test
     fun `keeps running harmlessly after the match is already won`() = runTest {
         val ramp = ComputerOpponentRamp(baselineMs = 50, floorMs = 10, factor = 0.9)

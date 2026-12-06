@@ -23,8 +23,15 @@ class ComputerOpponentRamp(
     }
 
     companion object {
-        const val DEFAULT_BASELINE_MS: Long = 2500
-        const val DEFAULT_FLOOR_MS: Long = 700
-        const val DEFAULT_FACTOR: Double = 0.92
+        // Review finding: the original defaults (2500/700/0.92) reached their floor after ~16
+        // combined pulls and then fired roughly every 0.7s indefinitely -- provably faster than a
+        // child can answer a math question and tap a keypad, making solo mode unwinnable rather
+        // than merely "hard." These are retuned so the floor sits at a pace a motivated kid can
+        // still beat (one pull every 2s, sustained), while still visibly tightening from the
+        // baseline over a match; the exact numbers remain a playtesting target (see the plan's
+        // "What's left to the builder"), not a value derived from first principles.
+        const val DEFAULT_BASELINE_MS: Long = 4000
+        const val DEFAULT_FLOOR_MS: Long = 2000
+        const val DEFAULT_FACTOR: Double = 0.95
     }
 }

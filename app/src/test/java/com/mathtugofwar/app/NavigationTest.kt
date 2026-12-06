@@ -402,6 +402,30 @@ class NavigationTest {
         composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
     }
 
+    // Regression for a review finding: Choose New Team sends GameMessage.NewTeamRequest, which
+    // clears guestReady. In solo mode nothing ever re-sent a guest ReadyToStart for it, so the
+    // very next difficulty pick hung forever on WaitingForOpponentScreen.
+    @Test
+    fun `Choose New Team after a solo result does not hang on Waiting for opponent`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        winMatchByAnsweringOnKeypad()
+
+        composeRule.onNodeWithText("Choose New Team").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.PENGUIN}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+    }
+
     @Test
     fun `Play vs Computer never touches the real transport or requestPermissions`() {
         var permissionsRequested = false

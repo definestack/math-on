@@ -219,4 +219,16 @@ class LobbyScreenTest {
         composeRule.onNodeWithText("Play vs Computer").performClick()
         assertFalse(permissionsRequested)
     }
+
+    // Regression for a review finding: without this, a kid could tap Host Game, give up waiting,
+    // then tap Play vs Computer -- leaving the real transport advertising/discovering with
+    // nothing listening, and still visible to nearby phones.
+    @Test
+    fun `Play vs Computer is disabled while a Host or Join attempt is in progress`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onPlayComputer = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Play vs Computer").assertIsNotEnabled()
+    }
 }
