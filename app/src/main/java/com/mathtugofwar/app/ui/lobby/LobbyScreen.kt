@@ -36,7 +36,7 @@ import com.mathtugofwar.app.ui.theme.PlankPanel
 
 private const val PERMISSION_DENIED_MESSAGE =
     "To find your friend's phone, please allow the Nearby devices (or Location) permission, then " +
-        "try again. If you aren't asked again, turn it on in Settings > Apps > Math Tug-of-War > " +
+        "try again. If you aren't asked again, turn it on in Settings > Apps > Math-On > " +
         "Permissions."
 
 private const val START_FAILED_MESSAGE =
