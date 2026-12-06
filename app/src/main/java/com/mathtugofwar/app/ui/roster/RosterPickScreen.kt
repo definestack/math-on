@@ -1,5 +1,6 @@
 package com.mathtugofwar.app.ui.roster
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,19 +13,21 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -48,45 +51,74 @@ private val CARD_SIZE = 64.dp
 /** Neutral neckerchief color shown while picking, before a team color is assigned. */
 private val UNASSIGNED_TEAM_COLOR = Color.Gray
 
+// A mid-tone neutral rather than the near-white Parchment: Parchment leaves the near-white bunny
+// (#FFF0DC) with almost no contrast against it, while this tone still contrasts against the
+// card's brown background for every species -- a single uniform fix that doesn't depend on
+// judging each species' closeness to the card color by eye.
+private val CRITTER_BACKDROP = Color(0xFFD9D2C4)
+
 /**
  * Lets a player pick their critter from all seven [Animal]s.
  *
  * Selection is single-choice: tapping a card selects only that one, deselecting any previous
  * pick. "Confirm" is disabled until a pick is made, and calls [onPicked] with the selected
- * [Animal] when tapped.
+ * [Animal] when tapped. [onBack] is called from the "Back to Menu" action, returning to the main
+ * menu -- there is otherwise no way back from this screen.
  */
 @Composable
-fun RosterPickScreen(onPicked: (Animal) -> Unit) {
+fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
     var selected by remember { mutableStateOf<Animal?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         ForestBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
+                .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Animal.entries.chunked(GRID_COLUMNS).forEach { rowAnimals ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowAnimals.forEach { animal ->
-                        val isSelected = animal == selected
-                        WoodCard(
-                            selected = isSelected,
-                            onClick = { selected = animal },
-                            modifier = Modifier
-                                .size(CARD_SIZE)
-                                .testTag("roster-card-$animal"),
-                        ) {
-                            Critter(
-                                shape = critterShapeFor(animal, teamColor = UNASSIGNED_TEAM_COLOR),
-                                modifier = Modifier.fillMaxSize(),
-                            )
+            PlankButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                Text("Back to Menu")
+            }
+
+            Text("Choose your animal", style = MaterialTheme.typography.headlineSmall)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Animal.entries.chunked(GRID_COLUMNS).forEach { rowAnimals ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowAnimals.forEach { animal ->
+                            val isSelected = animal == selected
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                WoodCard(
+                                    selected = isSelected,
+                                    onClick = { selected = animal },
+                                    modifier = Modifier
+                                        .size(CARD_SIZE)
+                                        .testTag("roster-card-$animal"),
+                                ) {
+                                    // A uniform light backdrop behind every critter, regardless of
+                                    // species: guarantees contrast against the card's brown
+                                    // background rather than relying on a per-species judgment call.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(CRITTER_BACKDROP, CircleShape),
+                                    ) {
+                                        Critter(
+                                            animal = animal,
+                                            teamColor = UNASSIGNED_TEAM_COLOR,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                                Text(animal.name.lowercase().replaceFirstChar { it.uppercaseChar() })
+                            }
                         }
                     }
                 }
@@ -95,9 +127,7 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit) {
             PlankButton(
                 onClick = { selected?.let(onPicked) },
                 enabled = selected != null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Confirm")
             }

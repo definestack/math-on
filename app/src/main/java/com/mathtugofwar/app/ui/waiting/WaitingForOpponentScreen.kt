@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
 
@@ -69,7 +68,8 @@ private fun BouncingWaitCritter() {
         label = "wait-bounce-offset",
     )
     Critter(
-        shape = critterShapeFor(Animal.FOX, teamColor = WAITING_CRITTER_COLOR),
+        animal = Animal.FOX,
+        teamColor = WAITING_CRITTER_COLOR,
         modifier = Modifier
             .size(WAITING_CRITTER_SIZE)
             .offset(y = bounce.dp),

@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PlankDark
@@ -81,7 +80,8 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         ) {
             Animal.entries.forEach { animal ->
                 Critter(
-                    shape = critterShapeFor(animal, teamColor = SPLASH_CRITTER_COLOR),
+                    animal = animal,
+                    teamColor = SPLASH_CRITTER_COLOR,
                     modifier = Modifier
                         .size(SPLASH_CRITTER_SIZE)
                         .testTag("splash-critter-$animal"),
