@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +29,18 @@ class WoodPaletteTest {
         var clicked = false
         composeRule.setContent { PlankButton(onClick = { clicked = true }) { Text("Go") } }
         composeRule.onNodeWithText("Go").performClick()
+        assertTrue(clicked)
+    }
+
+    @Test
+    fun `PlankButton accepts an accent color override for its gradient`() {
+        var clicked = false
+        composeRule.setContent {
+            PlankButton(onClick = { clicked = true }, accentTop = Color.Green, accentBottom = Color.Blue) {
+                Text("OK")
+            }
+        }
+        composeRule.onNodeWithText("OK").performClick()
         assertTrue(clicked)
     }
 
