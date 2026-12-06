@@ -1,0 +1,166 @@
+package com.mathtugofwar.app.ui.theme
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
+
+/** Neckerchief color worn by the host's team. */
+val HostTeamColor = Color(0xFF3E7D44)
+
+/** Neckerchief color worn by the guest's team. */
+val GuestTeamColor = Color(0xFFD99A2B)
+
+val PlankLight = Color(0xFFB07A45)
+val PlankDark = Color(0xFF7A4E26)
+val PlankText = Color(0xFFFFF4DF)
+val RopeColor = Color(0xFFC9A066)
+val PoleColor = Color(0xFF6B4423)
+val FlagColor = Color(0xFFD94A3A)
+
+/** Selected-card glow, from screen-style.html's ".mini-roster" selected state. */
+val GoldHighlight = Color(0xFFFFD966)
+
+/** WoodCard fill, from screen-style.html's ".mini-roster" background. */
+val CardWood = Color(0xFF8A5A2F)
+
+/** Dark text color used on light surfaces (e.g. Parchment). */
+val WoodText = Color(0xFF3A2410)
+
+/** Light cream background/surface color. */
+val Parchment = Color(0xFFFBF3E3)
+
+/** Error/warning text color legible on wood surfaces (FlagColor's contrast there is too low). */
+val ErrorTextOnWood = Color(0xFFFFB4A8)
+
+/** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
+@Composable
+fun ForestBackground(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
+        drawRect(
+            color = Color(0xFF6E9E4F),
+            topLeft = Offset(0f, size.height * 0.32f),
+            size = Size(size.width, size.height * 0.68f),
+        )
+        drawCanopy(corner = Offset(0f, 0f))
+        drawCanopy(corner = Offset(size.width, 0f))
+    }
+}
+
+private fun DrawScope.drawCanopy(corner: Offset) {
+    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
+    val radius = size.minDimension * 0.16f
+    val direction = if (corner.x == 0f) 1f else -1f
+    listOf(
+        Offset(0f, 0f),
+        Offset(radius * 1.1f, radius * 0.2f),
+        Offset(radius * 0.3f, radius * 1.0f),
+    ).forEachIndexed { index, delta ->
+        drawCircle(
+            color = leafColors[index % leafColors.size],
+            radius = radius,
+            center = Offset(corner.x + direction * delta.x, corner.y + delta.y),
+        )
+    }
+}
+
+/**
+ * A wood-plank styled panel used for the equation/answer readouts and Lobby's status text.
+ *
+ * Height has a 44.dp floor but grows beyond it for taller content (e.g. a wrapped multi-line
+ * error message) instead of clipping it.
+ */
+@Composable
+fun PlankPanel(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(PlankLight, PlankDark)))
+            .border(2.dp, PlankDark, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides PlankText) {
+            content()
+        }
+    }
+}
+
+/** A wood-plank styled button matching ".mini-btn" in screen-style.html. */
+@Composable
+fun PlankButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val alpha = if (enabled) 1f else 0.5f
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = PlankText.copy(alpha = alpha),
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = PlankText.copy(alpha = alpha),
+        ),
+        contentPadding = ButtonDefaults.ContentPadding,
+        modifier = modifier
+            .background(
+                brush = Brush.verticalGradient(listOf(PlankLight.copy(alpha = alpha), PlankDark.copy(alpha = alpha))),
+                shape = RoundedCornerShape(8.dp),
+            )
+            .border(2.dp, PoleColor.copy(alpha = alpha), RoundedCornerShape(8.dp)),
+        content = content,
+    )
+}
+
+/** A selectable wood card matching ".mini-roster" in screen-style.html. */
+@Composable
+fun WoodCard(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val borderWidth = if (selected) 3.dp else 2.dp
+    val borderColor = if (selected) GoldHighlight else PoleColor
+    Box(
+        modifier = modifier
+            .selectable(selected = selected, onClick = onClick)
+            .clip(RoundedCornerShape(10.dp))
+            .background(CardWood)
+            .border(borderWidth, borderColor, RoundedCornerShape(10.dp))
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides PlankText) {
+            content()
+        }
+    }
+}
