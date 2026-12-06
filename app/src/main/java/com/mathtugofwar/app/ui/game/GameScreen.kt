@@ -36,20 +36,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Equation
 import com.mathtugofwar.app.domain.EquationGenerator
 import com.mathtugofwar.app.domain.Operator
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.net.GameEngine
 import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
@@ -260,14 +257,16 @@ private fun RopeScene(
                 )
             }
             CritterTrio(
-                shape = critterShapeFor(myAnimal, myTeamColor),
+                animal = myAnimal,
+                teamColor = myTeamColor,
                 mirrored = false,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .testTag("my-trio-$myAnimal"),
             )
             CritterTrio(
-                shape = critterShapeFor(opponentAnimal, opponentTeamColor),
+                animal = opponentAnimal,
+                teamColor = opponentTeamColor,
                 mirrored = true,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -292,15 +291,22 @@ private fun quadraticBezier(t: Float, p0: Offset, p1: Offset, p2: Offset): Offse
     )
 }
 
-/** Three copies of [shape] leaning back on the rope; [mirrored] flips them to face left. */
+/**
+ * Three copies of [animal] (in [teamColor]) leaning back on the rope; [mirrored] flips each one
+ * to face left (correctly mirroring direction-dependent features, e.g. the fox's tail -- not
+ * just the outer bounding box the old row-level flip relied on).
+ */
 @Composable
-private fun CritterTrio(shape: CritterShape, mirrored: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.graphicsLayer { scaleX = if (mirrored) -1f else 1f },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+private fun CritterTrio(animal: Animal, teamColor: Color, mirrored: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(3) {
-            Critter(shape = shape, leaning = true, modifier = Modifier.size(CRITTER_SIZE))
+            Critter(
+                animal = animal,
+                teamColor = teamColor,
+                leaning = true,
+                facingRight = !mirrored,
+                modifier = Modifier.size(CRITTER_SIZE),
+            )
         }
     }
 }

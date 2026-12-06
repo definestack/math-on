@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -80,7 +79,8 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit) {
                                 .testTag("roster-card-$animal"),
                         ) {
                             Critter(
-                                shape = critterShapeFor(animal, teamColor = UNASSIGNED_TEAM_COLOR),
+                                animal = animal,
+                                teamColor = UNASSIGNED_TEAM_COLOR,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
