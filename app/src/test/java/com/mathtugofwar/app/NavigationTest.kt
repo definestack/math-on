@@ -11,6 +11,7 @@ import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
+import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -382,6 +385,38 @@ class NavigationTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Connection lost").assertExists()
+    }
+
+    @Test
+    fun `Play vs Computer skips pairing and reaches the game screen`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Play vs Computer never touches the real transport or requestPermissions`() {
+        var permissionsRequested = false
+        val realTransport = FakeConnectionTransport()
+        composeRule.setContent {
+            MathTugOfWarApp(
+                transport = realTransport,
+                requestPermissions = { _ -> permissionsRequested = true },
+            )
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.waitForIdle()
+
+        assertFalse(permissionsRequested)
+        assertEquals(ConnectionStatus.DISCONNECTED, runBlocking { realTransport.connectionStatus().first() })
     }
 
     /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */
