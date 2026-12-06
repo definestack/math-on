@@ -1,13 +1,12 @@
 package com.mathtugofwar.app.ui.lobby
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +24,9 @@ import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
+import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.PlankButton
+import com.mathtugofwar.app.ui.theme.PlankPanel
 
 private const val PERMISSION_DENIED_MESSAGE =
     "To find your friend's phone, please allow the Nearby devices (or Location) permission, then " +
@@ -124,69 +126,70 @@ fun LobbyScreen(
         }
     }
 
-    Column(modifier = Modifier.padding(16.dp)) {
-        localDisplayName?.let { name ->
-            Text(
-                text = "You are: $name",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        val canPickRole = isHost == null && !awaitingPermission
-        Button(
-            onClick = {
-                startWithPermissions { thisAttempt ->
-                    isHost = true
-                    gate = IncomingConnectionGate(transport, onStartFailed = {
-                        if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
-                    })
+    Box(modifier = Modifier.fillMaxSize()) {
+        ForestBackground(modifier = Modifier.fillMaxSize())
+        Column(modifier = Modifier.padding(16.dp)) {
+            localDisplayName?.let { name ->
+                PlankPanel {
+                    Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)
                 }
-            },
-            enabled = canPickRole,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Host Game")
-        }
-        Button(
-            onClick = {
-                startWithPermissions { thisAttempt ->
-                    isHost = false
-                    transport.startDiscovery(
-                        onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
-                    ) { endpointId, endpointName ->
-                        if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
+            }
+            val canPickRole = isHost == null && !awaitingPermission
+            PlankButton(
+                onClick = {
+                    startWithPermissions { thisAttempt ->
+                        isHost = true
+                        gate = IncomingConnectionGate(transport, onStartFailed = {
+                            if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
+                        })
+                    }
+                },
+                enabled = canPickRole,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text("Host Game")
+            }
+            PlankButton(
+                onClick = {
+                    startWithPermissions { thisAttempt ->
+                        isHost = false
+                        transport.startDiscovery(
+                            onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
+                        ) { endpointId, endpointName ->
+                            if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
+                        }
+                    }
+                },
+                enabled = canPickRole,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text("Join Game")
+            }
+
+            if (isHost != null) {
+                PlankButton(
+                    onClick = { endAttempt(message = null) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text("Back")
+                }
+            }
+
+            errorMessage?.let { message ->
+                PlankPanel {
+                    Text(text = message, color = MaterialTheme.colorScheme.error)
+                }
+            }
+
+            if (isHost == false) {
+                discoveredEndpoints.forEach { (endpointId, endpointName) ->
+                    PlankButton(
+                        onClick = { transport.acceptConnection(endpointId) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Text(endpointName)
                     }
                 }
-            },
-            enabled = canPickRole,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Join Game")
-        }
-
-        if (isHost != null) {
-            OutlinedButton(onClick = { endAttempt(message = null) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Back")
-            }
-        }
-
-        errorMessage?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
-
-        if (isHost == false) {
-            discoveredEndpoints.forEach { (endpointId, endpointName) ->
-                Text(
-                    text = endpointName,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .clickable { transport.acceptConnection(endpointId) },
-                )
             }
         }
     }
