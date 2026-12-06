@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -142,7 +144,8 @@ fun LobbyScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             localDisplayName?.let { name ->
@@ -161,7 +164,7 @@ fun LobbyScreen(
                     }
                 },
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Host Game")
             }
@@ -177,14 +180,14 @@ fun LobbyScreen(
                     }
                 },
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Join Game")
             }
             PlankButton(
                 onClick = onPlayComputer,
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Play vs Computer")
             }
@@ -192,7 +195,7 @@ fun LobbyScreen(
             if (isHost != null) {
                 PlankButton(
                     onClick = { endAttempt(message = null) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Back")
                 }
@@ -208,7 +211,7 @@ fun LobbyScreen(
                 discoveredEndpoints.forEach { (endpointId, endpointName) ->
                     PlankButton(
                         onClick = { transport.acceptConnection(endpointId) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(endpointName)
                     }
