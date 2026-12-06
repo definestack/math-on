@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.mathtugofwar.app.domain.friendlyDeviceName
 import com.mathtugofwar.app.net.NearbyConnectionsTransport
 import com.mathtugofwar.app.net.nearbyRuntimePermissions
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // A fresh friendly name per launch (e.g. "Fox 42"): unlike Build.MODEL, it tells two
