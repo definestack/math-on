@@ -6,12 +6,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.mathtugofwar.app.domain.friendlyDeviceName
 import com.mathtugofwar.app.net.NearbyConnectionsTransport
 import com.mathtugofwar.app.net.nearbyRuntimePermissions
 import com.mathtugofwar.app.sound.AndroidSoundEffects
+import com.mathtugofwar.app.ui.theme.MathTugOfWarTheme
 
 /** Nearby Connections service id; both devices must advertise/discover under the same one. */
 private const val NEARBY_SERVICE_ID = "com.mathtugofwar.app"
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         this.transport = transport
         this.soundEffects = soundEffects
         setContent {
-            MaterialTheme {
+            MathTugOfWarTheme {
                 Surface {
                     MathTugOfWarApp(
                         transport = transport,
