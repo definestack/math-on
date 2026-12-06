@@ -1,5 +1,10 @@
 package com.mathtugofwar.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -12,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
@@ -244,61 +250,64 @@ fun MathTugOfWarApp(
         )
     }
 
-    when (val current = screen) {
-        Screen.Lobby -> LobbyScreen(
-            transport = transport,
-            localDisplayName = localDisplayName,
-            requestPermissions = requestPermissions,
-            onConnected = { isHost ->
-                mySide = if (isHost) Side.HOST else Side.GUEST
-                screen = Screen.RosterPick
-            },
-        )
+    Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        when (val current = screen) {
+            Screen.Lobby -> LobbyScreen(
+                transport = transport,
+                localDisplayName = localDisplayName,
+                requestPermissions = requestPermissions,
+                onConnected = { isHost ->
+                    mySide = if (isHost) Side.HOST else Side.GUEST
+                    screen = Screen.RosterPick
+                },
+            )
 
-        Screen.RosterPick -> RosterPickScreen(
-            onPicked = { animal ->
-                router.send(GameMessage.RosterPick(mySide, animal))
-                screen = Screen.DifficultyPick(animal)
-            },
-        )
+            Screen.RosterPick -> RosterPickScreen(
+                onPicked = { animal ->
+                    router.send(GameMessage.RosterPick(mySide, animal))
+                    screen = Screen.DifficultyPick(animal)
+                },
+            )
 
-        is Screen.DifficultyPick -> DifficultyPickScreen(
-            onPicked = { tier -> onLocalDifficultyPicked(current.myAnimal, tier) },
-        )
+            is Screen.DifficultyPick -> DifficultyPickScreen(
+                onPicked = { tier -> onLocalDifficultyPicked(current.myAnimal, tier) },
+            )
 
-        is Screen.WaitingForOpponent -> WaitingForOpponentScreen()
+            is Screen.WaitingForOpponent -> WaitingForOpponentScreen()
 
-        // startMatch always sets activeMatch before switching to Screen.Game. Keying on the match
-        // gives every match a fresh GameScreen (fresh equation, fresh "match ended" latch), even
-        // when one game replaces another directly (a guest pulled out of a game into a rematch).
-        is Screen.Game -> activeMatch?.let { match ->
-            key(match) {
-                GameScreen(
-                    engine = match.engine,
-                    mySide = mySide,
-                    myAnimal = current.myAnimal,
-                    // Until the opponent's pick arrives, mirror this player's own animal. The trio
-                    // redraws as soon as their RosterPick lands.
-                    opponentAnimal = opponentAnimal ?: current.myAnimal,
-                    myTier = current.myTier,
-                    onMatchEnded = { winner ->
-                        screen = Screen.Result(current.myAnimal, current.myTier, didWin = winner == mySide)
-                    },
-                    soundEffects = soundEffects,
-                )
+            // startMatch always sets activeMatch before switching to Screen.Game. Keying on the
+            // match gives every match a fresh GameScreen (fresh equation, fresh "match ended"
+            // latch), even when one game replaces another directly (a guest pulled out of a game
+            // into a rematch).
+            is Screen.Game -> activeMatch?.let { match ->
+                key(match) {
+                    GameScreen(
+                        engine = match.engine,
+                        mySide = mySide,
+                        myAnimal = current.myAnimal,
+                        // Until the opponent's pick arrives, mirror this player's own animal. The
+                        // trio redraws as soon as their RosterPick lands.
+                        opponentAnimal = opponentAnimal ?: current.myAnimal,
+                        myTier = current.myTier,
+                        onMatchEnded = { winner ->
+                            screen = Screen.Result(current.myAnimal, current.myTier, didWin = winner == mySide)
+                        },
+                        soundEffects = soundEffects,
+                    )
+                }
             }
-        }
 
-        is Screen.Result -> ResultScreen(
-            didWin = current.didWin,
-            teamName = if (mySide == Side.HOST) "1" else "2",
-            animal = current.myAnimal,
-            onPlayAgain = { onLocalPlayAgain(current.myAnimal, current.myTier) },
-            onChooseNewTeam = {
-                goToNewTeam()
-                router.send(GameMessage.NewTeamRequest)
-            },
-        )
+            is Screen.Result -> ResultScreen(
+                didWin = current.didWin,
+                teamName = if (mySide == Side.HOST) "1" else "2",
+                animal = current.myAnimal,
+                onPlayAgain = { onLocalPlayAgain(current.myAnimal, current.myTier) },
+                onChooseNewTeam = {
+                    goToNewTeam()
+                    router.send(GameMessage.NewTeamRequest)
+                },
+            )
+        }
     }
 
     if (connectionLost) {

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
 import com.mathtugofwar.app.domain.friendlyDeviceName
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         // A fresh friendly name per launch (e.g. "Fox 42"): unlike Build.MODEL, it tells two
         // identical phones apart in the pairing list and the host's confirmation dialog.
         val displayName = friendlyDeviceName()
