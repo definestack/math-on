@@ -2,8 +2,6 @@ package com.mathtugofwar.app.ui.game
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,14 +30,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -60,24 +55,20 @@ import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.input.AnswerInputBuffer
-
-/** Neckerchief color worn by the host's team. */
-private val HOST_TEAM_COLOR = Color(0xFF3E7D44)
-
-/** Neckerchief color worn by the guest's team. */
-private val GUEST_TEAM_COLOR = Color(0xFFD99A2B)
-
-private val PLANK_LIGHT = Color(0xFFB07A45)
-private val PLANK_DARK = Color(0xFF7A4E26)
-private val PLANK_TEXT = Color(0xFFFFF4DF)
-private val ROPE_COLOR = Color(0xFFC9A066)
-private val POLE_COLOR = Color(0xFF6B4423)
-private val FLAG_COLOR = Color(0xFFD94A3A)
+import com.mathtugofwar.app.ui.theme.FlagColor
+import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.GuestTeamColor
+import com.mathtugofwar.app.ui.theme.HostTeamColor
+import com.mathtugofwar.app.ui.theme.PlankDark
+import com.mathtugofwar.app.ui.theme.PlankPanel
+import com.mathtugofwar.app.ui.theme.PlankText
+import com.mathtugofwar.app.ui.theme.PoleColor
+import com.mathtugofwar.app.ui.theme.RopeColor
 
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
 
-private fun teamColorFor(side: Side): Color = if (side == Side.HOST) HOST_TEAM_COLOR else GUEST_TEAM_COLOR
+private fun teamColorFor(side: Side): Color = if (side == Side.HOST) HostTeamColor else GuestTeamColor
 
 private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.HOST
 
@@ -160,7 +151,7 @@ fun GameScreen(
             PlankPanel {
                 Text(
                     text = equation.displayText(),
-                    color = PLANK_TEXT,
+                    color = PlankText,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("equation-text"),
@@ -169,7 +160,7 @@ fun GameScreen(
             PlankPanel {
                 Text(
                     text = typed,
-                    color = PLANK_TEXT,
+                    color = PlankText,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("answer-input"),
@@ -199,22 +190,6 @@ private fun Operator.symbol(): String = when (this) {
     Operator.SUBTRACT -> "−"
     Operator.MULTIPLY -> "×"
     Operator.DIVIDE -> "÷"
-}
-
-/** A wood-plank styled panel used for the equation and answer readouts. */
-@Composable
-private fun PlankPanel(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Brush.verticalGradient(listOf(PLANK_LIGHT, PLANK_DARK)))
-            .border(2.dp, PLANK_DARK, RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
 }
 
 /**
@@ -253,7 +228,7 @@ private fun RopeScene(
             ) {
                 val ropeY = size.height * 0.62f
                 drawLine(
-                    color = ROPE_COLOR,
+                    color = RopeColor,
                     start = Offset(-size.width, ropeY),
                     end = Offset(size.width * 2f, ropeY),
                     strokeWidth = 6.dp.toPx(),
@@ -306,7 +281,7 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
         val poleX = size.width * 0.3f
         val poleWidth = size.width * 0.12f
         drawRect(
-            color = POLE_COLOR,
+            color = PoleColor,
             topLeft = Offset(poleX - poleWidth / 2f, 0f),
             size = Size(poleWidth, size.height),
         )
@@ -318,48 +293,16 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
             lineTo(poleX + poleWidth / 2f, flagTop + flagHeight)
             close()
         }
-        drawPath(path = pennant, color = FLAG_COLOR)
+        drawPath(path = pennant, color = FlagColor)
         // A little knob on top of the pole.
-        drawCircle(color = POLE_COLOR, radius = poleWidth, center = Offset(poleX, flagTop))
-    }
-}
-
-/** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
-@Composable
-private fun ForestBackground(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
-        drawRect(
-            color = Color(0xFF6E9E4F),
-            topLeft = Offset(0f, size.height * 0.32f),
-            size = Size(size.width, size.height * 0.68f),
-        )
-        drawCanopy(corner = Offset(0f, 0f))
-        drawCanopy(corner = Offset(size.width, 0f))
-    }
-}
-
-private fun DrawScope.drawCanopy(corner: Offset) {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.16f
-    val direction = if (corner.x == 0f) 1f else -1f
-    listOf(
-        Offset(0f, 0f),
-        Offset(radius * 1.1f, radius * 0.2f),
-        Offset(radius * 0.3f, radius * 1.0f),
-    ).forEachIndexed { index, delta ->
-        drawCircle(
-            color = leafColors[index % leafColors.size],
-            radius = radius,
-            center = Offset(corner.x + direction * delta.x, corner.y + delta.y),
-        )
+        drawCircle(color = PoleColor, radius = poleWidth, center = Offset(poleX, flagTop))
     }
 }
 
 /** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. */
 @Composable
 private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit) {
-    val keyColors = ButtonDefaults.buttonColors(containerColor = PLANK_DARK, contentColor = PLANK_TEXT)
+    val keyColors = ButtonDefaults.buttonColors(containerColor = PlankDark, contentColor = PlankText)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -379,7 +322,7 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
-                colors = ButtonDefaults.buttonColors(containerColor = HOST_TEAM_COLOR, contentColor = PLANK_TEXT),
+                colors = ButtonDefaults.buttonColors(containerColor = HostTeamColor, contentColor = PlankText),
                 onClick = onSubmit,
             )
         }
