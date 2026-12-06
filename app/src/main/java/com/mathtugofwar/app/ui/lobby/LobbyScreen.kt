@@ -70,12 +70,16 @@ private const val START_FAILED_MESSAGE =
  * [onConnected] fires at most once per screen instance, the first time
  * [ConnectionTransport.connectionStatus] reports [ConnectionStatus.CONNECTED] after a role has
  * been chosen.
+ *
+ * [onPlayComputer] is "Play vs Computer": unlike Host/Join, it never touches [transport] or
+ * [requestPermissions] at all -- solo mode needs no pairing, so there is nothing to start here.
  */
 @Composable
 fun LobbyScreen(
     transport: ConnectionTransport,
     localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
+    onPlayComputer: () -> Unit = {},
     onConnected: (isHost: Boolean) -> Unit,
 ) {
     var isHost by remember { mutableStateOf<Boolean?>(null) }
@@ -165,6 +169,13 @@ fun LobbyScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) {
                 Text("Join Game")
+            }
+            PlankButton(
+                onClick = onPlayComputer,
+                enabled = canPickRole,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text("Play vs Computer")
             }
 
             if (isHost != null) {

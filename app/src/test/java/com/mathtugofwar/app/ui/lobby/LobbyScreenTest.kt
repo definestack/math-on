@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -191,5 +193,42 @@ class LobbyScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(false, connectedAsHost)
+    }
+
+    @Test
+    fun `Play vs Computer is visible and invokes its callback directly`() {
+        var tapped = false
+        composeRule.setContent {
+            LobbyScreen(transport = FakeConnectionTransport(), onConnected = {}, onPlayComputer = { tapped = true })
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        assertTrue(tapped)
+    }
+
+    @Test
+    fun `Play vs Computer never triggers a permission request`() {
+        var permissionsRequested = false
+        composeRule.setContent {
+            LobbyScreen(
+                transport = FakeConnectionTransport(),
+                onConnected = {},
+                requestPermissions = { permissionsRequested = true },
+                onPlayComputer = {},
+            )
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        assertFalse(permissionsRequested)
+    }
+
+    // Regression for a review finding: without this, a kid could tap Host Game, give up waiting,
+    // then tap Play vs Computer -- leaving the real transport advertising/discovering with
+    // nothing listening, and still visible to nearby phones.
+    @Test
+    fun `Play vs Computer is disabled while a Host or Join attempt is in progress`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onPlayComputer = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Play vs Computer").assertIsNotEnabled()
     }
 }

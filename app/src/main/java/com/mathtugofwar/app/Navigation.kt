@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
+import com.mathtugofwar.app.net.ComputerOpponentTransport
 import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.ConnectionUiState
 import com.mathtugofwar.app.net.DisconnectWatcher
@@ -116,10 +117,13 @@ fun MathTugOfWarApp(
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
 ) {
     val appScope = rememberCoroutineScope()
-    val router = remember(transport) { MessageRouter(transport) }
+    // Swappable so "Play vs Computer" can switch the session onto a ComputerOpponentTransport
+    // without restarting the app; defaults to the real transport passed in for two-player mode.
+    var activeTransport by remember { mutableStateOf(transport) }
+    val router = remember(activeTransport) { MessageRouter(activeTransport) }
     val opponentAnimal by router.opponentAnimal.collectAsState()
     // Collects on appScope, so it stops when this composition leaves.
-    val disconnectWatcher = remember(transport) { DisconnectWatcher(transport, appScope) }
+    val disconnectWatcher = remember(activeTransport) { DisconnectWatcher(activeTransport, appScope) }
     var connectionLost by remember { mutableStateOf(false) }
 
     var screen by remember { mutableStateOf<Screen>(Screen.Lobby) }
@@ -133,6 +137,10 @@ fun MathTugOfWarApp(
     // is on the result screen, land on the finished engine as harmless no-ops.
     fun startMatch(myAnimal: Animal, myTier: DifficultyTier) {
         activeMatch?.cancel()
+        // Covers the first match and every Rematch (both call startMatch): the computer's pace
+        // must start fair again at the start of every fresh match, never carrying over the
+        // previous match's hard pace.
+        (activeTransport as? ComputerOpponentTransport)?.resetRamp()
         activeMatch = ActiveMatch.start(router.openMatchInbox(), isHost = mySide == Side.HOST, parent = appScope)
         screen = Screen.Game(myAnimal, myTier)
     }
@@ -219,7 +227,7 @@ fun MathTugOfWarApp(
         router.resetForNewConnection()
         screen = Screen.Lobby
         // Also clears the transport's hosting/discovery role, so this player may pick either one.
-        transport.disconnect()
+        activeTransport.disconnect()
     }
 
     // Only a drop of an *established* link counts. DISCONNECTED is also the starting state (and
@@ -253,11 +261,16 @@ fun MathTugOfWarApp(
     Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (val current = screen) {
             Screen.Lobby -> LobbyScreen(
-                transport = transport,
+                transport = activeTransport,
                 localDisplayName = localDisplayName,
                 requestPermissions = requestPermissions,
                 onConnected = { isHost ->
                     mySide = if (isHost) Side.HOST else Side.GUEST
+                    screen = Screen.RosterPick
+                },
+                onPlayComputer = {
+                    activeTransport = ComputerOpponentTransport(scope = appScope)
+                    mySide = Side.HOST
                     screen = Screen.RosterPick
                 },
             )
