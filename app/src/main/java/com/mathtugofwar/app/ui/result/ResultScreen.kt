@@ -3,14 +3,15 @@ package com.mathtugofwar.app.ui.result
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,8 @@ import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.EyeStyle
 import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
+import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.PlankButton
 
 /** Neckerchief color for the celebrating/consoling trio shown on the result screen. */
 private val RESULT_TEAM_COLOR = Color(0xFFD99A2B)
@@ -49,54 +52,57 @@ fun ResultScreen(
 ) {
     val species = animal.name.lowercase().replaceFirstChar { it.uppercaseChar() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (didWin) {
-            Text("🏆", fontSize = 48.sp)
-            Confetti()
-        }
-
-        Text(
-            text = if (didWin) {
-                "🎉 Team $teamName Wins! 🎉"
-            } else {
-                "Good game! So close, Team $teamName"
-            },
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = if (didWin) {
-                "$species squad pulled it all the way across!"
-            } else {
-                "$species squad put up a real fight — rematch?"
-            },
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
-        )
-
-        CelebratingTrio(animal = animal, didWin = didWin)
-
-        Button(
-            onClick = onPlayAgain,
+    Box(modifier = Modifier.fillMaxSize()) {
+        ForestBackground(modifier = Modifier.fillMaxSize())
+        Column(
             modifier = Modifier
-                .padding(top = 24.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(if (didWin) "Play Again" else "Rematch")
-        }
-        Button(
-            onClick = onChooseNewTeam,
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .fillMaxWidth(),
-        ) {
-            Text("Choose New Team")
+            if (didWin) {
+                Text("🏆", fontSize = 48.sp)
+                Confetti()
+            }
+
+            Text(
+                text = if (didWin) {
+                    "🎉 Team $teamName Wins! 🎉"
+                } else {
+                    "Good game! So close, Team $teamName"
+                },
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = if (didWin) {
+                    "$species squad pulled it all the way across!"
+                } else {
+                    "$species squad put up a real fight — rematch?"
+                },
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+            )
+
+            CelebratingTrio(animal = animal, didWin = didWin)
+
+            PlankButton(
+                onClick = onPlayAgain,
+                modifier = Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth(),
+            ) {
+                Text(if (didWin) "Play Again" else "Rematch")
+            }
+            PlankButton(
+                onClick = onChooseNewTeam,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth(),
+            ) {
+                Text("Choose New Team")
+            }
         }
     }
 }
