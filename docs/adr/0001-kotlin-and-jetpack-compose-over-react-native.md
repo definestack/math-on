@@ -14,6 +14,45 @@ native Android; what was left to the builder was the tech stack
 *within* that choice ("Kotlin + Jetpack Compose as the standard modern
 default, absent a reason to prefer otherwise").
 
+### What Nearby Connections is and how it works
+
+Nearby Connections is a Google Play Services API
+(`com.google.android.gms.nearby.connection`) for direct device-to-device
+communication between nearby phones — no internet connection, no
+shared Wi-Fi network, and no manually typed pairing code. It's Google's
+own recommended path for exactly this app's situation: "two kids,
+physically together, each with a phone, who want to connect right
+now." Concretely, it works in four stages:
+
+1. **Advertise and discover.** One device calls `startAdvertising()`
+   under a shared `serviceId` (this app's package name), announcing
+   "I'm here, looking for this kind of app." The other device calls
+   `startDiscovery()` under that same `serviceId` and gets a callback
+   for every advertiser it finds nearby. This app uses a
+   `P2P_POINT_TO_POINT` strategy — exactly one host, one guest — rather
+   than the star/cluster topologies the API also supports for
+   multi-device sessions.
+2. **Automatic medium selection.** The API itself decides which radio
+   to actually use — BLE for the lightweight initial discovery
+   handshake, then upgrading to classic Bluetooth or a Wi-Fi Direct/
+   hotspot link for the real connection, whichever combination the two
+   devices support — without the app ever choosing a medium itself.
+3. **Explicit, two-sided connection approval.** When a discoverer asks
+   to connect, both the advertiser's app and the discoverer's app get
+   an `onConnectionInitiated` callback carrying the other device's
+   name (and an authentication token the API generates). Each side
+   must separately call `acceptConnection()` before the link actually
+   opens — which is exactly the design's "pairing safety" decision:
+   never auto-connect, always show the other device's name and
+   require a one-tap confirmation. Only once *both* sides have
+   accepted does `onConnectionResult` report success.
+4. **Payload transfer and teardown.** Once connected, either side
+   sends arbitrary bytes with `sendPayload()`, delivered to the other
+   side's `PayloadCallback` — this is the transport this app's own
+   `ConnectionTransport`/`GameMessage` wire protocol sits on top of.
+   Either side can hang up with `disconnectFromEndpoint()`, which the
+   other side observes via `onDisconnected()`.
+
 React Native was the main cross-platform alternative worth naming
 explicitly, since it's the most common reason a team reaches for a
 non-native stack even on a single-platform project (keeping the door
@@ -21,18 +60,13 @@ open for iOS later, or reusing web/JS skills). Three concrete aspects
 of this specific app make that trade-off resolve clearly in favor of
 staying native, rather than being a close call:
 
-1. **The core networking requirement is a native Android API with no
-   first-party cross-platform binding.** The game's entire pairing
-   model is Google Play Services' Nearby Connections API
-   (`com.google.android.gms.nearby.connection`) — chosen specifically
-   because it auto-discovers nearby devices over whichever of
-   Bluetooth/BLE/Wi-Fi works, with no shared network and no typed
-   codes (see the design doc's "Approaches considered" for
-   connectivity). This is a first-party Google Play Services SDK with
-   no official React Native module. Using it from RN would mean either
-   writing a custom native bridge by hand (the exact native Kotlin
-   code this ADR is about, just wrapped in a bridge instead of used
-   directly) or depending on a third-party community wrapper for a
+1. **The core networking requirement (Nearby Connections, above) is a
+   native Android API with no first-party cross-platform binding.**
+   This is a first-party Google Play Services SDK with no official
+   React Native module. Using it from RN would mean either writing a
+   custom native bridge by hand (the exact native Kotlin code this ADR
+   is about, just wrapped in a bridge instead of used directly) or
+   depending on a third-party community wrapper for a
    connection-lifecycle API (advertise/discover/connect/disconnect,
    bidirectional payloads) that's easy to get subtly wrong and costly
    to debug through an extra bridge layer.
