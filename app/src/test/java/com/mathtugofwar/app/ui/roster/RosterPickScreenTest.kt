@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mathtugofwar.app.domain.Animal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,5 +40,22 @@ class RosterPickScreenTest {
         composeRule.onNodeWithTag("roster-card-${Animal.KOALA}").performClick()
         composeRule.onNodeWithText("Confirm").assertIsEnabled().performClick()
         assertEquals(Animal.KOALA, picked)
+    }
+
+    @Test
+    fun `shows a heading and each animal's species label`() {
+        composeRule.setContent { RosterPickScreen(onPicked = {}) }
+        composeRule.onNodeWithText("Choose your animal").assertExists()
+        Animal.entries.forEach { animal ->
+            composeRule.onNodeWithText(animal.name.lowercase().replaceFirstChar { it.uppercaseChar() }).assertExists()
+        }
+    }
+
+    @Test
+    fun `Back to Menu calls onBack`() {
+        var backCalled = false
+        composeRule.setContent { RosterPickScreen(onPicked = {}, onBack = { backCalled = true }) }
+        composeRule.onNodeWithText("Back to Menu").performClick()
+        assertTrue(backCalled)
     }
 }

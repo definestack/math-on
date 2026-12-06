@@ -3,270 +3,215 @@ package com.mathtugofwar.app.ui.critter
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
-import com.mathtugofwar.app.domain.CritterShape
-import com.mathtugofwar.app.domain.EarShape
+import androidx.compose.ui.graphics.drawscope.withTransform
+import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.EyeStyle
-import com.mathtugofwar.app.domain.FeatureSpec
-import com.mathtugofwar.app.domain.TailShape
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Degrees a critter rotates around its grip point while bracing in a match. */
-private const val LEANING_ROTATION_DEGREES = -9f
+/** The local coordinate system every `drawXxx` function is written in: 100 units wide, 120 tall. */
+private const val LOCAL_WIDTH = 100f
+private const val LOCAL_HEIGHT = 120f
+
+/** Approximate rope-grip point in local units, per docs/instruction.txt section 1.3. */
+private const val GRIP_X = 50f
+private const val GRIP_Y = 65f
+
+/** Degrees the character tilts backward (around the rope grip) at full [CharacterStyle.pullAmount]. */
+private const val MAX_LEAN_DEGREES = 6f
 
 /**
- * Draws [shape] as a simple round "bean" critter on a [Canvas].
+ * The position, scale, facing, and pull state of one drawn character, per
+ * docs/instruction.txt section 9's "Character Renderer API".
  *
- * When [leaning] is true, the whole drawing is rotated around the point where the critter grips
- * the rope, matching the "bracing" pose used in the match scene. When false, the critter is drawn
- * upright, as used on the roster-pick and result screens.
+ * [x]/[y] are an additional pixel-space offset (useful for composing several characters on one
+ * shared canvas); both default to 0 since every current call site positions its `Critter` via
+ * ordinary Compose layout modifiers instead. [scale] is a further multiplier on top of whatever
+ * size the `Critter` composable itself is given.
+ */
+data class CharacterStyle(
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val scale: Float = 1f,
+    val facingRight: Boolean = true,
+    val pullAmount: Float = 0f,
+)
+
+/**
+ * Establishes the shared 100x120 local coordinate system (see [LOCAL_WIDTH]/[LOCAL_HEIGHT]) on
+ * this real [DrawScope], scaled *uniformly* (fit-by-height, per section 1.1's "all dimensions
+ * must scale proportionally" -- a separate X/Y scale would squash every character, since every
+ * current call site gives `Critter` a square size) and centered horizontally, then applies
+ * [style]'s position, extra scale, mirroring (for the opponent-facing side), and pull-pose tilt
+ * -- in that order, so each `drawXxx` function can be written directly against the spec's raw
+ * 0-100 / 0-120 numbers.
+ *
+ * Mirroring happens *inside* this local coordinate system (pivoting on local x = 50), not as an
+ * outer flip of the whole canvas -- that's what correctly mirrors direction-dependent features
+ * (e.g. the fox's tail, which the spec places only on the left) onto the other side, rather than
+ * just flipping the bounding box.
+ */
+private fun DrawScope.withCharacterTransform(style: CharacterStyle, block: DrawScope.() -> Unit) {
+    val uniformScale = (size.height / LOCAL_HEIGHT) * style.scale
+    val horizontalLetterbox = (size.width - LOCAL_WIDTH * uniformScale) / 2f
+    withTransform({
+        translate(left = style.x + horizontalLetterbox, top = style.y)
+        scale(scaleX = uniformScale, scaleY = uniformScale, pivot = Offset.Zero)
+        if (!style.facingRight) scale(scaleX = -1f, scaleY = 1f, pivot = Offset(LOCAL_WIDTH / 2f, 0f))
+        if (style.pullAmount != 0f) {
+            rotate(degrees = -MAX_LEAN_DEGREES * style.pullAmount, pivot = Offset(GRIP_X, GRIP_Y))
+        }
+    }) {
+        block()
+    }
+}
+
+/**
+ * Draws [animal] as a detailed chibi character per docs/instruction.txt, wearing a neckerchief in
+ * [teamColor] and gripping an (implied, not drawn here) rope in the common tug-of-war pose.
+ *
+ * [leaning] drives [CharacterStyle.pullAmount] (`1f` when true, `0f` when false), a small
+ * backward tilt around the rope-grip point -- used for the in-match bracing pose, matching the
+ * old bean-shaped renderer's `leaning` behavior. [facingRight] mirrors the whole character
+ * (including asymmetric, direction-dependent features) for the side facing left.
  */
 @Composable
-fun Critter(shape: CritterShape, leaning: Boolean = false, modifier: Modifier = Modifier) {
+fun Critter(
+    animal: Animal,
+    teamColor: Color,
+    eyeStyle: EyeStyle = EyeStyle.NORMAL,
+    leaning: Boolean = false,
+    facingRight: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val style = CharacterStyle(facingRight = facingRight, pullAmount = if (leaning) 1f else 0f)
     Canvas(modifier = modifier) {
-        val bodyWidth = size.width
-        val bodyHeight = size.height
-        val bodyLeft = 0f
-        val bodyTop = bodyHeight * 0.18f
-        val bodySize = Size(bodyWidth, bodyHeight * 0.75f)
-
-        // The critter grips the rope roughly where its paws would be, just in front of its body.
-        val gripPoint = Offset(bodyWidth * 0.5f, bodyTop + bodySize.height * 0.85f)
-
-        val rotationDegrees = if (leaning) LEANING_ROTATION_DEGREES else 0f
-        rotate(degrees = rotationDegrees, pivot = gripPoint) {
-            drawTail(shape.tailShape, bodyLeft, bodyTop, bodySize)
-            drawEars(shape.earShape, bodyLeft, bodyTop, bodySize)
-            drawBody(shape.bodyColor, bodyLeft, bodyTop, bodySize)
-            drawFeatures(shape.features, bodyLeft, bodyTop, bodySize)
-            drawEyes(shape.eyeStyle, bodyLeft, bodyTop, bodySize)
-            drawNeckerchief(shape.neckerchiefColor, bodyLeft, bodyTop, bodySize)
-        }
-    }
-}
-
-private fun DrawScope.drawBody(color: Color, left: Float, top: Float, size: Size) {
-    drawOval(color = color, topLeft = Offset(left, top), size = size)
-}
-
-private fun DrawScope.drawEars(earShape: EarShape, left: Float, top: Float, bodySize: Size) {
-    val earWidth = bodySize.width * 0.3f
-    val earHeight = bodySize.height * 0.35f
-    val leftEarCenterX = left + bodySize.width * 0.28f
-    val rightEarCenterX = left + bodySize.width * 0.72f
-    val earCenterY = top + bodySize.height * 0.1f
-
-    when (earShape) {
-        EarShape.NONE -> Unit
-
-        EarShape.POINTY_BLACK_TIPS -> {
-            listOf(leftEarCenterX, rightEarCenterX).forEach { centerX ->
-                // The base of the ear in a warm tone, with a darker triangular tip on top.
-                val earBase = Path().apply {
-                    moveTo(centerX - earWidth / 2f, earCenterY + earHeight / 2f)
-                    lineTo(centerX, earCenterY - earHeight / 2f)
-                    lineTo(centerX + earWidth / 2f, earCenterY + earHeight / 2f)
-                    close()
-                }
-                drawPath(path = earBase, color = Color(0xFFE8702B))
-
-                val tipHeight = earHeight * 0.4f
-                val tipWidth = earWidth * 0.5f
-                val tip = Path().apply {
-                    moveTo(centerX - tipWidth / 2f, earCenterY - earHeight / 2f + tipHeight)
-                    lineTo(centerX, earCenterY - earHeight / 2f)
-                    lineTo(centerX + tipWidth / 2f, earCenterY - earHeight / 2f + tipHeight)
-                    close()
-                }
-                drawPath(path = tip, color = Color.Black)
-            }
-        }
-
-        EarShape.LONG_FLOPPY_PINK_INNER -> {
-            listOf(leftEarCenterX, rightEarCenterX).forEach { centerX ->
-                val outerSize = Size(earWidth * 0.55f, earHeight * 1.6f)
-                val outerTopLeft = Offset(centerX - outerSize.width / 2f, earCenterY - outerSize.height * 0.6f)
-                drawOval(color = Color(0xFFF5E2C8), topLeft = outerTopLeft, size = outerSize)
-                val innerSize = Size(outerSize.width * 0.5f, outerSize.height * 0.6f)
-                val innerTopLeft = Offset(
-                    centerX - innerSize.width / 2f,
-                    outerTopLeft.y + (outerSize.height - innerSize.height) / 2f,
-                )
-                drawOval(color = Color(0xFFF7B6C2), topLeft = innerTopLeft, size = innerSize)
-            }
-        }
-
-        EarShape.ROUND -> {
-            listOf(leftEarCenterX, rightEarCenterX).forEach { centerX ->
-                drawCircle(
-                    color = Color(0xFF8A5A3C),
-                    radius = earWidth * 0.4f,
-                    center = Offset(centerX, earCenterY),
-                )
-            }
-        }
-
-        EarShape.SMALL_ROUND -> {
-            listOf(leftEarCenterX, rightEarCenterX).forEach { centerX ->
-                drawCircle(
-                    color = Color(0xFF8A8678),
-                    radius = earWidth * 0.25f,
-                    center = Offset(centerX, earCenterY),
-                )
-            }
-        }
-
-        EarShape.LARGE_ROUND_FLUFFY -> {
-            listOf(leftEarCenterX, rightEarCenterX).forEach { centerX ->
-                drawCircle(
-                    color = Color(0xFF9A9A9A),
-                    radius = earWidth * 0.55f,
-                    center = Offset(centerX, earCenterY),
-                )
+        withCharacterTransform(style) {
+            when (animal) {
+                Animal.FOX -> drawFox(teamColor, eyeStyle)
+                Animal.BUNNY -> drawBunny(teamColor, eyeStyle)
+                Animal.BEAR -> drawBear(teamColor, eyeStyle)
+                Animal.RACCOON -> drawRaccoon(teamColor, eyeStyle)
+                Animal.CHIPMUNK -> drawChipmunk(teamColor, eyeStyle)
+                Animal.KOALA -> drawKoala(teamColor, eyeStyle)
+                Animal.PENGUIN -> drawPenguin(teamColor, eyeStyle)
             }
         }
     }
 }
 
-private fun DrawScope.drawTail(tailShape: TailShape?, left: Float, top: Float, bodySize: Size) {
-    if (tailShape == null) return
-
-    val tailCenter = Offset(left + bodySize.width * 0.92f, top + bodySize.height * 0.75f)
-
-    when (tailShape) {
-        TailShape.BUSHY -> drawCircle(
-            color = Color(0xFF8A5A3C),
-            radius = bodySize.width * 0.28f,
-            center = tailCenter,
-        )
-
-        TailShape.COTTON_BALL -> drawCircle(
-            color = Color.White,
-            radius = bodySize.width * 0.16f,
-            center = tailCenter,
-        )
-
-        TailShape.STUBBY -> drawCircle(
-            color = Color(0xFF8A5A3C),
-            radius = bodySize.width * 0.12f,
-            center = tailCenter,
-        )
-
-        TailShape.RINGED -> {
-            val ringColors = listOf(Color(0xFF4A463C), Color(0xFFCFCBC0))
-            val ringCount = 4
-            val ringRadius = bodySize.width * 0.08f
-            for (i in 0 until ringCount) {
-                drawCircle(
-                    color = ringColors[i % ringColors.size],
-                    radius = ringRadius,
-                    center = Offset(tailCenter.x + i * ringRadius * 1.4f, tailCenter.y),
-                )
-            }
+/**
+ * Draws sparkly star-shaped eyes when [eyeStyle] is [EyeStyle.STAR] (the result screen's winner
+ * celebration), at [leftEye]/[rightEye] (both in the current local coordinate system), each with
+ * [outerRadius]. Every `drawXxx` function calls this instead of its normal eyes when [eyeStyle] is
+ * [EyeStyle.STAR], keeping the rest of that species' face (ears, tail, colors) unchanged.
+ */
+internal fun DrawScope.drawEyesOrStars(
+    eyeStyle: EyeStyle,
+    leftEye: Offset,
+    rightEye: Offset,
+    outerRadius: Float,
+    normalEyeColor: Color,
+    normalEyeRadius: Float,
+) {
+    if (eyeStyle == EyeStyle.STAR) {
+        listOf(leftEye, rightEye).forEach { center ->
+            drawPath(path = starPath(center = center, outerRadius = outerRadius), color = Color(0xFFFFD700))
+        }
+    } else {
+        listOf(leftEye, rightEye).forEach { center ->
+            drawCircle(color = normalEyeColor, radius = normalEyeRadius, center = center)
         }
     }
 }
 
-private fun DrawScope.drawFeatures(features: List<FeatureSpec>, left: Float, top: Float, bodySize: Size) {
-    val faceCenter = Offset(left + bodySize.width * 0.5f, top + bodySize.height * 0.55f)
-
-    features.forEach { feature ->
-        when (feature) {
-            is FeatureSpec.MuzzlePatch -> drawOval(
-                color = feature.color,
-                topLeft = Offset(faceCenter.x - bodySize.width * 0.2f, faceCenter.y - bodySize.height * 0.08f),
-                size = Size(bodySize.width * 0.4f, bodySize.height * 0.3f),
-            )
-
-            FeatureSpec.BuckTeeth -> {
-                val toothWidth = bodySize.width * 0.08f
-                val toothHeight = bodySize.height * 0.12f
-                val toothTop = faceCenter.y + bodySize.height * 0.08f
-                drawRect(
-                    color = Color.White,
-                    topLeft = Offset(faceCenter.x - toothWidth, toothTop),
-                    size = Size(toothWidth * 0.9f, toothHeight),
-                )
-                drawRect(
-                    color = Color.White,
-                    topLeft = Offset(faceCenter.x + toothWidth * 0.1f, toothTop),
-                    size = Size(toothWidth * 0.9f, toothHeight),
-                )
-            }
-
-            FeatureSpec.EyeMask -> {
-                val maskSize = Size(bodySize.width * 0.6f, bodySize.height * 0.2f)
-                drawOval(
-                    color = Color.Black.copy(alpha = 0.7f),
-                    topLeft = Offset(faceCenter.x - maskSize.width / 2f, faceCenter.y - bodySize.height * 0.22f),
-                    size = maskSize,
-                )
-            }
-
-            is FeatureSpec.BackStripes -> {
-                val stripeWidth = bodySize.width * 0.06f
-                val spacing = bodySize.width * 0.14f
-                val startX = faceCenter.x - (feature.count - 1) * spacing / 2f
-                for (i in 0 until feature.count) {
-                    drawRect(
-                        color = Color.Black.copy(alpha = 0.4f),
-                        topLeft = Offset(startX + i * spacing - stripeWidth / 2f, top + bodySize.height * 0.05f),
-                        size = Size(stripeWidth, bodySize.height * 0.5f),
-                    )
-                }
-            }
-
-            FeatureSpec.PuffedCheeks -> {
-                val cheekRadius = bodySize.width * 0.12f
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.5f),
-                    radius = cheekRadius,
-                    center = Offset(faceCenter.x - bodySize.width * 0.25f, faceCenter.y + bodySize.height * 0.05f),
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.5f),
-                    radius = cheekRadius,
-                    center = Offset(faceCenter.x + bodySize.width * 0.25f, faceCenter.y + bodySize.height * 0.05f),
-                )
-            }
-
-            FeatureSpec.BigNose -> drawCircle(
-                color = Color.Black,
-                radius = bodySize.width * 0.1f,
-                center = Offset(faceCenter.x, faceCenter.y),
-            )
-
-            is FeatureSpec.BellyPatch -> drawOval(
-                color = feature.color,
-                topLeft = Offset(faceCenter.x - bodySize.width * 0.22f, faceCenter.y),
-                size = Size(bodySize.width * 0.44f, bodySize.height * 0.4f),
-            )
-
-            is FeatureSpec.Beak -> {
-                val beak = Path().apply {
-                    moveTo(faceCenter.x - bodySize.width * 0.08f, faceCenter.y)
-                    lineTo(faceCenter.x + bodySize.width * 0.08f, faceCenter.y)
-                    lineTo(faceCenter.x, faceCenter.y + bodySize.height * 0.15f)
-                    close()
-                }
-                drawPath(path = beak, color = feature.color)
-            }
-        }
-    }
+/**
+ * A short limb ending in a rounded, slightly-outward-offset foot -- every species in
+ * docs/instruction.txt describes "short legs" with "rounded"/"dark" feet this same way.
+ */
+internal fun DrawScope.drawLeg(
+    x: Float,
+    topY: Float,
+    width: Float,
+    height: Float,
+    legColor: Color,
+    footColor: Color,
+    footOffsetX: Float = 0f,
+) {
+    drawRoundRect(
+        color = legColor,
+        topLeft = Offset(x, topY),
+        size = Size(width, height),
+        cornerRadius = CornerRadius(width / 2f, width / 2f),
+    )
+    drawOval(
+        color = footColor,
+        topLeft = Offset(x + footOffsetX - width * 0.15f, topY + height - width * 0.45f),
+        size = Size(width * 1.3f, width * 0.9f),
+    )
 }
 
-private fun DrawScope.drawNeckerchief(color: Color, left: Float, top: Float, bodySize: Size) {
-    val chinY = top + bodySize.height * 0.72f
-    val centerX = left + bodySize.width * 0.5f
-    val halfWidth = bodySize.width * 0.18f
-    val triangleHeight = bodySize.height * 0.22f
+/**
+ * An arm reaching from [shoulder] to [reachTo] (the rope grip, per section 1.3's "both hands
+ * gripping the rope... should visibly overlap the rope"), ending in a rounded paw.
+ */
+internal fun DrawScope.drawArm(
+    shoulder: Offset,
+    reachTo: Offset,
+    thickness: Float,
+    armColor: Color,
+    pawColor: Color,
+    pawRadius: Float,
+) {
+    drawLine(color = armColor, start = shoulder, end = reachTo, strokeWidth = thickness, cap = StrokeCap.Round)
+    drawCircle(color = pawColor, radius = pawRadius, center = reachTo)
+}
 
+/** A pointed triangular ear (fox, raccoon), with a smaller inner triangle. */
+internal fun DrawScope.drawPointedEar(center: Offset, width: Float, height: Float, outerColor: Color, innerColor: Color) {
+    val outer = Path().apply {
+        moveTo(center.x - width / 2f, center.y + height / 2f)
+        lineTo(center.x, center.y - height / 2f)
+        lineTo(center.x + width / 2f, center.y + height / 2f)
+        close()
+    }
+    drawPath(path = outer, color = outerColor)
+    val innerWidth = width * 0.5f
+    val innerHeight = height * 0.55f
+    val inner = Path().apply {
+        moveTo(center.x - innerWidth / 2f, center.y + height / 2f - 1f)
+        lineTo(center.x, center.y + height / 2f - innerHeight)
+        lineTo(center.x + innerWidth / 2f, center.y + height / 2f - 1f)
+        close()
+    }
+    drawPath(path = inner, color = innerColor)
+}
+
+/** A round ear (bear, chipmunk, koala's smaller detail work), with a smaller inner circle. */
+internal fun DrawScope.drawRoundEar(center: Offset, radius: Float, outerColor: Color, innerColor: Color) {
+    drawCircle(color = outerColor, radius = radius, center = center)
+    drawCircle(color = innerColor, radius = radius * 0.55f, center = center)
+}
+
+/**
+ * The team-color neckerchief every character wears at the throat (kept from the old bean
+ * renderer, per #12's "keeps the existing team-color neckerchief mechanic"). [centerX]/[chinY]
+ * let each species place it at its own head/body join.
+ */
+internal fun DrawScope.drawNeckerchief(
+    color: Color,
+    centerX: Float = 50f,
+    chinY: Float = 68f,
+    halfWidth: Float = 9f,
+    triangleHeight: Float = 11f,
+) {
     val triangle = Path().apply {
         moveTo(centerX - halfWidth, chinY)
         lineTo(centerX + halfWidth, chinY)
@@ -274,38 +219,11 @@ private fun DrawScope.drawNeckerchief(color: Color, left: Float, top: Float, bod
         close()
     }
     drawPath(path = triangle, color = color)
-
-    // A small toggle ring where the neckerchief gathers at the throat.
-    drawCircle(
-        color = color,
-        radius = bodySize.width * 0.04f,
-        center = Offset(centerX, chinY),
-    )
-}
-
-/**
- * Draws sparkly star-shaped eyes when [eyeStyle] is [EyeStyle.STAR], used for the winner's
- * celebration on the result screen. [EyeStyle.NORMAL] draws nothing extra, leaving the critter's
- * face exactly as it was before [EyeStyle] existed.
- */
-private fun DrawScope.drawEyes(eyeStyle: EyeStyle, left: Float, top: Float, bodySize: Size) {
-    if (eyeStyle != EyeStyle.STAR) return
-
-    val faceCenterX = left + bodySize.width * 0.5f
-    val eyeY = top + bodySize.height * 0.42f
-    val eyeOffsetX = bodySize.width * 0.16f
-    val starOuterRadius = bodySize.width * 0.09f
-
-    listOf(faceCenterX - eyeOffsetX, faceCenterX + eyeOffsetX).forEach { eyeX ->
-        drawPath(
-            path = starPath(center = Offset(eyeX, eyeY), outerRadius = starOuterRadius),
-            color = Color(0xFFFFD700),
-        )
-    }
+    drawCircle(color = color, radius = 2f, center = Offset(centerX, chinY))
 }
 
 /** Builds a 5-pointed star [Path] centered at [center], used for [EyeStyle.STAR] eyes. */
-private fun starPath(center: Offset, outerRadius: Float, points: Int = 5): Path {
+internal fun starPath(center: Offset, outerRadius: Float, points: Int = 5): Path {
     val innerRadius = outerRadius * 0.45f
     val angleStep = Math.PI / points
     return Path().apply {

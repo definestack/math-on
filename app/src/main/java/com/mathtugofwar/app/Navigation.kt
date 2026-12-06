@@ -280,6 +280,7 @@ fun MathTugOfWarApp(
                     router.send(GameMessage.RosterPick(mySide, animal))
                     screen = Screen.DifficultyPick(animal)
                 },
+                onBack = ::backToLobby,
             )
 
             is Screen.DifficultyPick -> DifficultyPickScreen(

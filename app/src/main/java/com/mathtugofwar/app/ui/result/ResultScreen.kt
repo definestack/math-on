@@ -25,9 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.EyeStyle
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -111,25 +109,26 @@ fun ResultScreen(
 @Composable
 private fun CelebratingTrio(animal: Animal, didWin: Boolean) {
     val eyeStyle = if (didWin) EyeStyle.STAR else EyeStyle.NORMAL
-    val shape = critterShapeFor(animal, teamColor = RESULT_TEAM_COLOR).copy(eyeStyle = eyeStyle)
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(3) {
-            BouncingCritter(shape = shape)
+            BouncingCritter(animal = animal, teamColor = RESULT_TEAM_COLOR, eyeStyle = eyeStyle)
         }
     }
 }
 
 /** A single critter that bounces once when it first appears. */
 @Composable
-private fun BouncingCritter(shape: CritterShape) {
+private fun BouncingCritter(animal: Animal, teamColor: Color, eyeStyle: EyeStyle) {
     val bounce = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         bounce.animateTo(-10f, animationSpec = tween(200))
         bounce.animateTo(0f, animationSpec = tween(200))
     }
     Critter(
-        shape = shape,
+        animal = animal,
+        teamColor = teamColor,
+        eyeStyle = eyeStyle,
         leaning = false,
         modifier = Modifier
             .size(CRITTER_SIZE)
