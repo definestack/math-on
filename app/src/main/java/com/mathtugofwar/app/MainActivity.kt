@@ -2,8 +2,10 @@ package com.mathtugofwar.app
 
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +46,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is light-themed only (no dark mode), so system bar icons must stay dark
+        // regardless of the device's system dark-mode setting -- enableEdgeToEdge()'s default
+        // SystemBarStyle.auto follows system dark mode and would otherwise draw white (invisible)
+        // icons over this screen's light backgrounds.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT),
+        )
         // A fresh friendly name per launch (e.g. "Fox 42"): unlike Build.MODEL, it tells two
         // identical phones apart in the pairing list and the host's confirmation dialog.
         val displayName = friendlyDeviceName()

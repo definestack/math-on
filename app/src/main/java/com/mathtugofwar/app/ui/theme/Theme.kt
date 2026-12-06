@@ -19,6 +19,12 @@ val MathTugOfWarColorScheme: ColorScheme = lightColorScheme(
     onBackground = WoodText,
     surface = Parchment,
     onSurface = WoodText,
+    // Default-styled dialogs (e.g. AlertDialog) read these roles for their container and body
+    // text, not the roles above -- without them, dialogs stay stock Material-lavender/grey.
+    surfaceVariant = Parchment,
+    onSurfaceVariant = WoodText,
+    surfaceContainerHigh = Parchment,
+    outline = PoleColor,
 )
 
 @Composable

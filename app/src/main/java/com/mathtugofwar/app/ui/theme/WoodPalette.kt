@@ -7,13 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +51,9 @@ val WoodText = Color(0xFF3A2410)
 /** Light cream background/surface color. */
 val Parchment = Color(0xFFFBF3E3)
 
+/** Error/warning text color legible on wood surfaces (FlagColor's contrast there is too low). */
+val ErrorTextOnWood = Color(0xFFFFB4A8)
+
 /** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
 @Composable
 fun ForestBackground(modifier: Modifier = Modifier) {
@@ -81,19 +86,27 @@ private fun DrawScope.drawCanopy(corner: Offset) {
     }
 }
 
-/** A wood-plank styled panel used for the equation and answer readouts. */
+/**
+ * A wood-plank styled panel used for the equation/answer readouts and Lobby's status text.
+ *
+ * Height has a 44.dp floor but grows beyond it for taller content (e.g. a wrapped multi-line
+ * error message) instead of clipping it.
+ */
 @Composable
 fun PlankPanel(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(Brush.verticalGradient(listOf(PlankLight, PlankDark)))
-            .border(2.dp, PlankDark, RoundedCornerShape(8.dp)),
+            .border(2.dp, PlankDark, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        CompositionLocalProvider(LocalContentColor provides PlankText) {
+            content()
+        }
     }
 }
 
@@ -145,6 +158,9 @@ fun WoodCard(
             .border(borderWidth, borderColor, RoundedCornerShape(10.dp))
             .padding(4.dp),
         contentAlignment = Alignment.Center,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides PlankText) {
+            content()
+        }
+    }
 }

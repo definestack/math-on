@@ -13,4 +13,15 @@ class ThemeTest {
         assertEquals(FlagColor, MathTugOfWarColorScheme.error)
         assertEquals(Parchment, MathTugOfWarColorScheme.background)
     }
+
+    // Regression for a review finding: AlertDialog (e.g. "Connection lost", the incoming-connection
+    // confirm) reads surfaceContainerHigh/onSurfaceVariant, which were left at M3's lavender/grey
+    // defaults -- so default-styled dialogs never actually picked up the wood/forest theme.
+    @Test
+    fun `color scheme themes default dialog surfaces, not just the custom wood components`() {
+        assertEquals(Parchment, MathTugOfWarColorScheme.surfaceContainerHigh)
+        assertEquals(Parchment, MathTugOfWarColorScheme.surfaceVariant)
+        assertEquals(WoodText, MathTugOfWarColorScheme.onSurfaceVariant)
+        assertEquals(PoleColor, MathTugOfWarColorScheme.outline)
+    }
 }

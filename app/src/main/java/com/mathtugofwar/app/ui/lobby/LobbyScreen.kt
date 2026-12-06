@@ -24,6 +24,7 @@ import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
+import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.PlankPanel
@@ -177,7 +178,7 @@ fun LobbyScreen(
 
             errorMessage?.let { message ->
                 PlankPanel {
-                    Text(text = message, color = MaterialTheme.colorScheme.error)
+                    Text(text = message, color = ErrorTextOnWood)
                 }
             }
 
