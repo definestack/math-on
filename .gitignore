@@ -1,1 +1,18 @@
 .superpowers/
+
+# Gradle
+.gradle/
+build/
+
+# Android / local SDK config (machine-specific, never committed)
+local.properties
+captures/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# OS
+.DS_Store

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+         The permissions below are required by the play-services-nearby library (Nearby
+         Connections API) to advertise, discover, and connect to nearby devices over
+         Bluetooth/Wi-Fi for local two-player pairing, scoped per API level as in the Nearby
+         Connections setup guide. None of the underlying data (location, device identifiers,
+         nearby device info) is collected, stored, or used by this app for any purpose beyond
+         that local pairing handshake; see the spec's Play Store data-safety note.
+
+         The dangerous ones (location, BLUETOOTH_SCAN/ADVERTISE/CONNECT, NEARBY_WIFI_DEVICES)
+         are also requested at runtime before hosting/joining; see nearbyRuntimePermissions().
+         The Nearby guide caps the Wi-Fi state permissions at API 32; they are left uncapped here
+         because they are install-time permissions and Nearby has been reported to still check
+         them on newer releases, so declaring them everywhere costs nothing.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <!-- API 31+ only; older releases ignore these unknown permissions. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <!-- API 33+ only. -->
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu" />
+
+    <!--
+         Haptic tick on a correct answer (AndroidSoundEffects). A normal, install-time permission:
+         no runtime prompt, but Vibrator.vibrate() throws SecurityException without it.
+    -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!--
+             The whole session (Nearby connection, match state, sounds) lives in this one
+             activity, so it must not be recreated mid-session: recreation would orphan the
+             connection and restart at the lobby. The layout is portrait-only, so rotation is
+             locked, and the remaining runtime config changes are handled in place (Compose
+             recomposes with the new configuration) instead of recreating the activity.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|colorMode|mcc|mnc"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

@@ -1,0 +1,421 @@
+package com.mathtugofwar.app
+
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.DifficultyTier
+import com.mathtugofwar.app.domain.Side
+import com.mathtugofwar.app.net.ConnectionTransport
+import com.mathtugofwar.app.net.ConnectionUiState
+import com.mathtugofwar.app.net.DisconnectWatcher
+import com.mathtugofwar.app.net.GameEngine
+import com.mathtugofwar.app.net.GameMessage
+import com.mathtugofwar.app.net.decodeGameMessage
+import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.sound.NoOpSoundEffects
+import com.mathtugofwar.app.sound.SoundEffects
+import com.mathtugofwar.app.ui.difficulty.DifficultyPickScreen
+import com.mathtugofwar.app.ui.game.GameScreen
+import com.mathtugofwar.app.ui.lobby.LobbyScreen
+import com.mathtugofwar.app.ui.result.ResultScreen
+import com.mathtugofwar.app.ui.roster.RosterPickScreen
+import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+
+/** The app's screens, in flow order. Each carries exactly the picks made so far. */
+private sealed interface Screen {
+    data object Lobby : Screen
+    data object RosterPick : Screen
+    data class DifficultyPick(val myAnimal: Animal) : Screen
+    data class WaitingForOpponent(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
+    data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
+    data class Result(val myAnimal: Animal, val myTier: DifficultyTier, val didWin: Boolean) : Screen
+}
+
+/**
+ * The single navigation host: `Lobby -> RosterPick -> DifficultyPick -> WaitingForOpponent ->
+ * Game -> Result`, all over one [transport] for the whole app lifetime. Nothing after the lobby
+ * re-pairs, except going back to the lobby after a lost connection.
+ *
+ * Roster picks: each side sends [GameMessage.RosterPick] as soon as it confirms, and never waits
+ * for the opponent's. Their pick is drawn as soon as it arrives (see [MessageRouter]).
+ *
+ * Start handshake, for a match that follows a difficulty pick (the first match, and the first
+ * after "Choose New Team"). Kids pick at different speeds, so neither side may start alone. Like
+ * rematches, it follows the host's authority over matches:
+ * - After its pick, each side waits on [Screen.WaitingForOpponent]. The guest sends
+ *   [GameMessage.ReadyToStart] (GUEST) at once.
+ * - The host starts its match only once it has picked *and* the guest's ReadyToStart has arrived,
+ *   in whichever order, and then sends ReadyToStart (HOST) as the start signal.
+ * - The guest starts its match when that start signal arrives.
+ * So the host's match inbox is always open before the guest can send its first answer, and the
+ * guest's inbox is open before the host's first state update arrives. The guest's readiness is
+ * forgotten whenever a match starts or the players go back to pick a new team.
+ *
+ * Post-result handshake, which keeps both devices on the same screen:
+ * - "Choose New Team" (either side): go to [Screen.RosterPick] and send
+ *   [GameMessage.NewTeamRequest]. Receiving one while in a game or on the result screen pulls this
+ *   side to [Screen.RosterPick] too. Receiving one while already picking is a crossed request and
+ *   is ignored.
+ * - "Play Again"/"Rematch" follows the host's authority over matches. The host starts a fresh
+ *   match and sends [GameMessage.RematchRequest]. The guest only *asks*, by sending a
+ *   RematchRequest, and starts its fresh match when the host's RematchRequest arrives. So
+ *   whichever side taps first, the guest's match always starts after the host's, and both are in
+ *   the same match. On receipt:
+ *   - Guest: always follows the host into a fresh match from [Screen.Game] or [Screen.Result].
+ *     This includes a game the host already finished alone, which would otherwise be a dead end.
+ *   - Host: obeys the guest's request (starting a fresh match and confirming it back) only if its
+ *     current match has finished. If its match is still running, the request crossed the host's
+ *     own RematchRequest in flight; the guest will follow that one, so this is ignored.
+ *   - While picking (roster/difficulty), a RematchRequest is ignored: a new-team flow, which wins
+ *     over a crossed rematch, is already under way.
+ *
+ * Stale traffic: each match reads from its own fresh inbox, opened by [MessageRouter.openMatchInbox]
+ * at the exact moment the match starts, and closed when the players go back to pick a new team. So
+ * nothing the opponent sent before a match started can leak into it.
+ *
+ * Losing the connection: once past the lobby, a [DisconnectWatcher] watches the link. When an
+ * established connection drops (the peer hung up, walked out of range, or its app died), the
+ * running match is torn down and a modal "Connection lost" dialog offers "Back to Lobby" (hang up
+ * cleanly and pair again) or "Quit" ([onQuit]). Nothing is left running on a frozen screen.
+ *
+ * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining, and
+ * [localDisplayName] (the name [transport] advertises under) is shown there too.
+ */
+@Composable
+fun MathTugOfWarApp(
+    transport: ConnectionTransport,
+    soundEffects: SoundEffects = NoOpSoundEffects,
+    onQuit: () -> Unit = {},
+    localDisplayName: String? = null,
+    requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
+) {
+    val appScope = rememberCoroutineScope()
+    val router = remember(transport) { MessageRouter(transport) }
+    val opponentAnimal by router.opponentAnimal.collectAsState()
+    // Collects on appScope, so it stops when this composition leaves.
+    val disconnectWatcher = remember(transport) { DisconnectWatcher(transport, appScope) }
+    var connectionLost by remember { mutableStateOf(false) }
+
+    var screen by remember { mutableStateOf<Screen>(Screen.Lobby) }
+    var mySide by remember { mutableStateOf(Side.HOST) }
+    var activeMatch by remember { mutableStateOf<ActiveMatch?>(null) }
+    // Host only: the guest has picked its difficulty for the upcoming match (start handshake).
+    var guestReady by remember { mutableStateOf(false) }
+
+    // A match's engine lives from the moment its game starts until the next match starts (or the
+    // players go back to pick a new team). Messages that trail in after the win, while this device
+    // is on the result screen, land on the finished engine as harmless no-ops.
+    fun startMatch(myAnimal: Animal, myTier: DifficultyTier) {
+        activeMatch?.cancel()
+        activeMatch = ActiveMatch.start(router.openMatchInbox(), isHost = mySide == Side.HOST, parent = appScope)
+        screen = Screen.Game(myAnimal, myTier)
+    }
+
+    fun goToNewTeam() {
+        activeMatch?.cancel()
+        activeMatch = null
+        guestReady = false
+        router.closeMatchInbox()
+        screen = Screen.RosterPick
+    }
+
+    /** Host only: both sides have picked, so start the match and give the guest the go-ahead. */
+    fun hostStartsHandshakeMatch(myAnimal: Animal, myTier: DifficultyTier) {
+        guestReady = false
+        startMatch(myAnimal, myTier)
+        router.send(GameMessage.ReadyToStart(Side.HOST))
+    }
+
+    fun onLocalDifficultyPicked(myAnimal: Animal, myTier: DifficultyTier) {
+        screen = Screen.WaitingForOpponent(myAnimal, myTier)
+        if (mySide == Side.HOST) {
+            if (guestReady) hostStartsHandshakeMatch(myAnimal, myTier)
+        } else {
+            router.send(GameMessage.ReadyToStart(Side.GUEST))
+        }
+    }
+
+    fun onRemoteReadyToStart(side: Side) {
+        val waiting = screen as? Screen.WaitingForOpponent
+        if (mySide == Side.HOST) {
+            if (side != Side.GUEST) return
+            guestReady = true
+            if (waiting != null) hostStartsHandshakeMatch(waiting.myAnimal, waiting.myTier)
+        } else if (side == Side.HOST && waiting != null) {
+            startMatch(waiting.myAnimal, waiting.myTier)
+        }
+    }
+
+    /** The current picks, if this side is in a game or on its result screen; null while picking. */
+    fun currentPicks(): Pair<Animal, DifficultyTier>? = when (val current = screen) {
+        is Screen.Game -> current.myAnimal to current.myTier
+        is Screen.Result -> current.myAnimal to current.myTier
+        else -> null
+    }
+
+    fun onLocalPlayAgain(myAnimal: Animal, myTier: DifficultyTier) {
+        router.send(GameMessage.RematchRequest)
+        // The host starts at once. The guest waits for the host's confirming RematchRequest.
+        if (mySide == Side.HOST) startMatch(myAnimal, myTier)
+    }
+
+    fun onRemoteRematchRequest() {
+        val (myAnimal, myTier) = currentPicks() ?: return
+        if (mySide == Side.HOST) {
+            val currentMatchFinished = activeMatch?.engine?.matchState?.value?.winner != null
+            if (!currentMatchFinished) return
+            startMatch(myAnimal, myTier)
+            router.send(GameMessage.RematchRequest)
+        } else {
+            startMatch(myAnimal, myTier)
+        }
+    }
+
+    fun onRemoteNewTeamRequest() {
+        if (currentPicks() != null) goToNewTeam()
+    }
+
+    /** The link dropped past the lobby: stop the match dead and ask the player what to do. */
+    fun onConnectionLost() {
+        activeMatch?.cancel()
+        activeMatch = null
+        guestReady = false
+        router.closeMatchInbox()
+        connectionLost = true
+    }
+
+    /** Hangs up cleanly and starts over at pairing, over the same transport. */
+    fun backToLobby() {
+        connectionLost = false
+        activeMatch?.cancel()
+        activeMatch = null
+        guestReady = false
+        router.resetForNewConnection()
+        screen = Screen.Lobby
+        // Also clears the transport's hosting/discovery role, so this player may pick either one.
+        transport.disconnect()
+    }
+
+    // Only a drop of an *established* link counts. DISCONNECTED is also the starting state (and
+    // what a failed lobby attempt falls back to), so a bare DISCONNECTED is not a lost connection.
+    LaunchedEffect(disconnectWatcher) {
+        var wasConnected = false
+        disconnectWatcher.state.collect { state ->
+            when (state) {
+                ConnectionUiState.Connected -> wasConnected = true
+                ConnectionUiState.Disconnected -> {
+                    if (wasConnected && screen != Screen.Lobby) onConnectionLost()
+                    wasConnected = false
+                }
+                ConnectionUiState.Reconnecting -> Unit
+            }
+        }
+    }
+
+    // Started once per router. The handlers run synchronously, inside the router's processing of
+    // the request message, before the next message is routed. That pins each inbox switch to the
+    // request's exact position in the incoming stream. The handlers only read and write the
+    // remembered state holders above, so the captured instances always see current values.
+    LaunchedEffect(router) {
+        router.run(
+            onReadyToStart = ::onRemoteReadyToStart,
+            onRematchRequest = ::onRemoteRematchRequest,
+            onNewTeamRequest = ::onRemoteNewTeamRequest,
+        )
+    }
+
+    when (val current = screen) {
+        Screen.Lobby -> LobbyScreen(
+            transport = transport,
+            localDisplayName = localDisplayName,
+            requestPermissions = requestPermissions,
+            onConnected = { isHost ->
+                mySide = if (isHost) Side.HOST else Side.GUEST
+                screen = Screen.RosterPick
+            },
+        )
+
+        Screen.RosterPick -> RosterPickScreen(
+            onPicked = { animal ->
+                router.send(GameMessage.RosterPick(mySide, animal))
+                screen = Screen.DifficultyPick(animal)
+            },
+        )
+
+        is Screen.DifficultyPick -> DifficultyPickScreen(
+            onPicked = { tier -> onLocalDifficultyPicked(current.myAnimal, tier) },
+        )
+
+        is Screen.WaitingForOpponent -> WaitingForOpponentScreen()
+
+        // startMatch always sets activeMatch before switching to Screen.Game. Keying on the match
+        // gives every match a fresh GameScreen (fresh equation, fresh "match ended" latch), even
+        // when one game replaces another directly (a guest pulled out of a game into a rematch).
+        is Screen.Game -> activeMatch?.let { match ->
+            key(match) {
+                GameScreen(
+                    engine = match.engine,
+                    mySide = mySide,
+                    myAnimal = current.myAnimal,
+                    // Until the opponent's pick arrives, mirror this player's own animal. The trio
+                    // redraws as soon as their RosterPick lands.
+                    opponentAnimal = opponentAnimal ?: current.myAnimal,
+                    myTier = current.myTier,
+                    onMatchEnded = { winner ->
+                        screen = Screen.Result(current.myAnimal, current.myTier, didWin = winner == mySide)
+                    },
+                    soundEffects = soundEffects,
+                )
+            }
+        }
+
+        is Screen.Result -> ResultScreen(
+            didWin = current.didWin,
+            teamName = if (mySide == Side.HOST) "1" else "2",
+            animal = current.myAnimal,
+            onPlayAgain = { onLocalPlayAgain(current.myAnimal, current.myTier) },
+            onChooseNewTeam = {
+                goToNewTeam()
+                router.send(GameMessage.NewTeamRequest)
+            },
+        )
+    }
+
+    if (connectionLost) {
+        AlertDialog(
+            // Modal on purpose: back/outside taps don't dismiss it; there is no screen to go back to.
+            onDismissRequest = {},
+            title = { Text("Connection lost") },
+            text = { Text("The other phone disconnected.") },
+            confirmButton = { TextButton(onClick = { backToLobby() }) { Text("Back to Lobby") } },
+            dismissButton = { TextButton(onClick = onQuit) { Text("Quit") } },
+        )
+    }
+}
+
+/** One match's [GameEngine] together with the scope its coroutines run on, so it can be torn down. */
+private class ActiveMatch(val engine: GameEngine, private val scope: CoroutineScope) {
+    fun cancel() = scope.cancel()
+
+    companion object {
+        fun start(transport: ConnectionTransport, isHost: Boolean, parent: CoroutineScope): ActiveMatch {
+            // A SupervisorJob child of the app scope: structurally, a failed coroutine in one
+            // match's engine cancels only that match's scope, never the app scope (so later
+            // matches and the router keep working). It does NOT make failures harmless: an
+            // uncaught exception still goes to the thread's default handler and can crash the
+            // process. Today that can't happen only because MessageRouter drops undecodable bytes
+            // before they reach an engine.
+            val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+            return ActiveMatch(GameEngine(transport, isHost, scope), scope)
+        }
+    }
+}
+
+/**
+ * The *only* collector of the real transport's [ConnectionTransport.incomingMessages], for the
+ * whole app lifetime (see [run]).
+ *
+ * Why this exists: both real and fake transports back [ConnectionTransport.incomingMessages] with
+ * a single point-to-point `Channel` (`receiveAsFlow`), so every message reaches exactly one of
+ * however many collectors are active. [GameEngine] collects that flow permanently and silently
+ * drops anything that is not a `CorrectAnswer`/`MatchStateUpdate`. So any other message (a
+ * RosterPick, a rematch/new-team request) would be lost if it arrived while an engine was
+ * collecting the raw flow.
+ *
+ * So this router decodes every message first and dispatches it:
+ * - [GameMessage.RosterPick] updates [opponentAnimal]. A later pick (after "Choose New Team")
+ *   replaces the earlier one.
+ * - [GameMessage.ReadyToStart]/[GameMessage.RematchRequest]/[GameMessage.NewTeamRequest] go to
+ *   the navigation callbacks.
+ * - Match traffic is forwarded to the current match's inbox, or dropped when no match is running.
+ * - Undecodable bytes are dropped, so they can never crash an engine.
+ *
+ * Draining stale traffic: each match gets a brand-new inbox from [openMatchInbox] at the moment it
+ * starts, and its engine reads only that inbox (through [MatchTransport]). Anything that arrived
+ * before then went to the previous, now abandoned and closed inbox, or was dropped. So no
+ * buffered `CorrectAnswer`/`MatchStateUpdate` is ever replayed into a later match. Swapping the
+ * inbox makes the cut-off exact; draining one shared channel in place could not do that, because
+ * a still-running old engine could take post-cut-off messages.
+ *
+ * Threading: [run] collects on the composition's (main) dispatcher, and [openMatchInbox] and
+ * [closeMatchInbox] are called from UI callbacks or from [run]'s own handlers, so all access to
+ * [matchInbox] happens on one thread.
+ */
+private class MessageRouter(private val transport: ConnectionTransport) {
+
+    private val _opponentAnimal = MutableStateFlow<Animal?>(null)
+    val opponentAnimal: StateFlow<Animal?> = _opponentAnimal.asStateFlow()
+
+    private var matchInbox: Channel<ByteArray>? = null
+
+    fun send(message: GameMessage) = transport.send(message.encode())
+
+    /**
+     * Abandons any previous match's inbox and opens a fresh, empty one. Returns a transport view for
+     * the new match's [GameEngine] whose incoming messages come only from that inbox.
+     */
+    fun openMatchInbox(): ConnectionTransport {
+        matchInbox?.close()
+        val inbox = Channel<ByteArray>(Channel.UNLIMITED)
+        matchInbox = inbox
+        return MatchTransport(transport, inbox)
+    }
+
+    /** Forgets everything about the previous connection's opponent, ready to pair again. */
+    fun resetForNewConnection() {
+        closeMatchInbox()
+        _opponentAnimal.value = null
+    }
+
+    /** Closes the current match's inbox. Match traffic is dropped until the next [openMatchInbox]. */
+    fun closeMatchInbox() {
+        matchInbox?.close()
+        matchInbox = null
+    }
+
+    /** Routes the real transport's incoming messages until cancelled. */
+    suspend fun run(
+        onReadyToStart: (Side) -> Unit,
+        onRematchRequest: () -> Unit,
+        onNewTeamRequest: () -> Unit,
+    ) {
+        transport.incomingMessages().collect { bytes ->
+            when (val message = runCatching { decodeGameMessage(bytes) }.getOrNull()) {
+                null -> Unit
+                is GameMessage.RosterPick -> _opponentAnimal.value = message.animal
+                is GameMessage.ReadyToStart -> onReadyToStart(message.side)
+                GameMessage.RematchRequest -> onRematchRequest()
+                GameMessage.NewTeamRequest -> onNewTeamRequest()
+                else -> matchInbox?.trySend(bytes)
+            }
+        }
+    }
+}
+
+/** One match's view of the transport: sends go out as normal, but incoming reads only the match's inbox. */
+private class MatchTransport(
+    transport: ConnectionTransport,
+    private val inbox: Channel<ByteArray>,
+) : ConnectionTransport by transport {
+    override fun incomingMessages(): Flow<ByteArray> = inbox.receiveAsFlow()
+}

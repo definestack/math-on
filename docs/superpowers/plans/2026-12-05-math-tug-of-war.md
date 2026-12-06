@@ -555,6 +555,7 @@ git commit -m "Add host-authoritative GameEngine with deterministic tie-break"
 
 **Files:**
 - Create: `app/src/main/java/com/mathtugofwar/app/net/ConnectionLifecycle.kt`
+- Modify: `app/src/test/java/com/mathtugofwar/app/net/FakeConnectionTransport.kt` (store the callbacks passed to `startHosting`/`startDiscovery`; add `simulateIncomingRequestForTest(endpointId: String, endpointName: String)` and `simulateDisconnectForTest()` test helpers that invoke them / flip `connectionStatus()` to `DISCONNECTED`)
 - Test: `app/src/test/java/com/mathtugofwar/app/net/ConnectionLifecycleTest.kt`
 
 **Interfaces:**
@@ -567,9 +568,8 @@ git commit -m "Add host-authoritative GameEngine with deterministic tie-break"
 @Test
 fun `incoming request moves gate to pending, accept clears it and accepts on transport`() {
     val transport = FakeConnectionTransport()
-    val gate = IncomingConnectionGate(transport)
-    transport.startHosting { id, name -> /* gate wires this internally */ }
-    gate.simulateIncomingRequestForTest("abc", "Alex's Phone")
+    val gate = IncomingConnectionGate(transport) // registers itself via transport.startHosting internally
+    transport.simulateIncomingRequestForTest("abc", "Alex's Phone")
     assertEquals(IncomingConnectionState.Pending("abc", "Alex's Phone"), gate.state.value)
     gate.accept()
     assertEquals(IncomingConnectionState.Idle, gate.state.value)
@@ -589,11 +589,11 @@ fun `transport disconnection surfaces Disconnected, retry moves to Reconnecting`
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `./gradlew :app:testDebugUnitTest --tests "*.ConnectionLifecycleTest"`
-Expected: FAIL — unresolved references (including the two `*ForTest` helpers, which this step also adds to `FakeConnectionTransport`).
+Expected: FAIL — unresolved references (including the two `*ForTest` helpers on `FakeConnectionTransport`, which this step adds).
 
-- [ ] **Step 3: Implement `IncomingConnectionGate` and `DisconnectWatcher`**
+- [ ] **Step 3: Add the two `*ForTest` helpers to `FakeConnectionTransport`, then implement `IncomingConnectionGate` and `DisconnectWatcher`**
 
-`IncomingConnectionGate` registers itself as the `onIncomingRequest` callback via `transport.startHosting(...)`, sets `Pending` on a call, and calls `transport.acceptConnection`/`rejectConnection` plus resets to `Idle` on `accept()`/`reject()`. `DisconnectWatcher` subscribes to `transport.connectionStatus()` and maps `DISCONNECTED` to `ConnectionUiState.Disconnected`; `retryConnection()` sets `Reconnecting` and calls a reconnect hook on the transport.
+In `FakeConnectionTransport`: store the lambda passed to `startHosting` in a field; `simulateIncomingRequestForTest(endpointId, endpointName)` invokes that stored lambda with those arguments; `simulateDisconnectForTest()` sets its `connectionStatus` flow to `DISCONNECTED`. Then: `IncomingConnectionGate` registers itself as the `onIncomingRequest` callback via `transport.startHosting(...)` in its constructor/init, sets `Pending` on a call, and calls `transport.acceptConnection`/`rejectConnection` plus resets to `Idle` on `accept()`/`reject()`. `DisconnectWatcher` subscribes to `transport.connectionStatus()` and maps `DISCONNECTED` to `ConnectionUiState.Disconnected`; `retryConnection()` sets `Reconnecting` and calls a reconnect hook on the transport.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -603,7 +603,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/mathtugofwar/app/net/ConnectionLifecycle.kt app/src/test/java/com/mathtugofwar/app/net/ConnectionLifecycleTest.kt
+git add app/src/main/java/com/mathtugofwar/app/net/ConnectionLifecycle.kt app/src/test/java/com/mathtugofwar/app/net/FakeConnectionTransport.kt app/src/test/java/com/mathtugofwar/app/net/ConnectionLifecycleTest.kt
 git commit -m "Add pairing confirmation gate and disconnect watcher"
 ```
 
@@ -753,7 +753,7 @@ git commit -m "Add Critter composable drawing CritterShape via Canvas"
 
 **Interfaces:**
 - Consumes: `IncomingConnectionGate`, `ConnectionTransport` (Task 6/8).
-- Produces: `@Composable fun LobbyScreen(transport: ConnectionTransport, onConnected: () -> Unit)`.
+- Produces: `@Composable fun LobbyScreen(transport: ConnectionTransport, onConnected: (isHost: Boolean) -> Unit)` — `isHost` is `true` when the player reached the connected state via "Host Game", `false` via "Join Game"; this is the only place that role is known, so downstream tasks (`GameEngine`'s `isHost`, `GameScreen`'s `mySide`) depend on it being threaded through here.
 
 - [ ] **Step 1: Write the failing Compose tests**
 
@@ -784,7 +784,7 @@ Expected: FAIL — `LobbyScreen` unresolved.
 
 - [ ] **Step 3: Implement `LobbyScreen`**
 
-"Host Game" calls `transport.startHosting` via an `IncomingConnectionGate`; "Join Game" calls `transport.startDiscovery` and lists found endpoints as tappable rows that call `acceptConnection`. An `IncomingConnectionState.Pending` value renders an `AlertDialog` showing the endpoint name with "Connect"/"Cancel" buttons wired to `gate.accept()`/`gate.reject()`. Calls `onConnected()` once `transport.connectionStatus()` emits `CONNECTED`.
+"Host Game" calls `transport.startHosting` via an `IncomingConnectionGate` and records that this device is hosting; "Join Game" calls `transport.startDiscovery` and lists found endpoints as tappable rows that call `acceptConnection`, recording that this device is joining. An `IncomingConnectionState.Pending` value renders an `AlertDialog` showing the endpoint name with "Connect"/"Cancel" buttons wired to `gate.accept()`/`gate.reject()`. Calls `onConnected(isHost)` once `transport.connectionStatus()` emits `CONNECTED`, using the recorded host/join choice.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -993,6 +993,8 @@ git commit -m "Add GameScreen wiring equations, keypad, critters, and rope to Ga
 
 **Files:**
 - Create: `app/src/main/java/com/mathtugofwar/app/ui/result/ResultScreen.kt`
+- Modify: `app/src/main/java/com/mathtugofwar/app/domain/CritterShape.kt` (add an `eyeStyle` field, default `EyeStyle.NORMAL`, plus `EyeStyle.STAR`)
+- Modify: `app/src/main/java/com/mathtugofwar/app/ui/critter/CritterCanvas.kt` (draw star-shaped eyes when `shape.eyeStyle == EyeStyle.STAR`)
 - Test: `app/src/test/java/com/mathtugofwar/app/ui/result/ResultScreenTest.kt`
 
 **Interfaces:**
@@ -1044,7 +1046,7 @@ Expected: PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/mathtugofwar/app/ui/result/ResultScreen.kt app/src/test/java/com/mathtugofwar/app/ui/result/ResultScreenTest.kt
+git add app/src/main/java/com/mathtugofwar/app/ui/result/ResultScreen.kt app/src/main/java/com/mathtugofwar/app/domain/CritterShape.kt app/src/main/java/com/mathtugofwar/app/ui/critter/CritterCanvas.kt app/src/test/java/com/mathtugofwar/app/ui/result/ResultScreenTest.kt
 git commit -m "Add ResultScreen with decided win/loss copy and confetti-only-on-win"
 ```
 
@@ -1060,7 +1062,7 @@ git commit -m "Add ResultScreen with decided win/loss copy and confetti-only-on-
 
 **Interfaces:**
 - Consumes: `GameEngine.matchState` (Task 7).
-- Produces: `interface SoundEffects { fun onCorrectAnswer(); fun onWrongAnswer(); fun onMatchWon(); fun onMatchLost() }`; `class AndroidSoundEffects(context: Context) : SoundEffects`.
+- Produces: `interface SoundEffects { fun onCorrectAnswer(); fun onWrongAnswer(); fun onMatchWon(); fun onMatchLost() }`; `object NoOpSoundEffects : SoundEffects`; `class AndroidSoundEffects(context: Context) : SoundEffects`.
 
 - [ ] **Step 1: Write the failing test using a fake `SoundEffects`**
 
@@ -1112,8 +1114,8 @@ git commit -m "Wire SoundEffects into GameScreen with placeholder ToneGenerator 
 - Test: `app/src/test/java/com/mathtugofwar/app/NavigationTest.kt`
 
 **Interfaces:**
-- Consumes: every screen and state holder from Tasks 6–17.
-- Produces: `@Composable fun MathTugOfWarApp(transport: ConnectionTransport)` as the single navigation host.
+- Consumes: every screen and state holder from Tasks 6–17, including `SoundEffects`/`NoOpSoundEffects` (Task 17) and `LobbyScreen`'s `onConnected(isHost: Boolean)` (Task 12).
+- Produces: `@Composable fun MathTugOfWarApp(transport: ConnectionTransport, soundEffects: SoundEffects = NoOpSoundEffects)` as the single navigation host.
 
 - [ ] **Step 1: Write the failing end-to-end tests**
 
@@ -1128,7 +1130,7 @@ fun `full flow from lobby through roster and difficulty reaches the game screen`
     composeRule.setContent { MathTugOfWarApp(transport = host) }
 
     composeRule.onNodeWithText("Host Game").performClick()
-    guest.simulateJoinForTest()
+    host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
     composeRule.onNodeWithText("Connect").performClick()
     composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
     composeRule.onNodeWithText("Confirm").performClick()
@@ -1159,7 +1161,7 @@ Expected: FAIL — `MathTugOfWarApp` unresolved.
 
 - [ ] **Step 3: Implement `MathTugOfWarApp` and wire it into `MainActivity`**
 
-A simple `when`-driven navigation state machine (`Lobby -> RosterPick -> DifficultyPick -> Game -> Result`) holding the single `transport` and `GameEngine` instance for the whole app lifetime; `Result`'s "Play Again" transitions straight back to `Game` with a fresh `GameEngine`/`MatchState` built on the *same* `transport` (no call to `startHosting`/`startDiscovery` again); "Choose New Team" transitions back to `RosterPick` on the same `transport`. `MainActivity.onCreate` constructs a real `NearbyConnectionsTransport` and sets `setContent { MathTugOfWarApp(transport) }`.
+A simple `when`-driven navigation state machine (`Lobby -> RosterPick -> DifficultyPick -> Game -> Result`) holding the single `transport` and `GameEngine` instance for the whole app lifetime. `Lobby`'s `onConnected(isHost)` stores `isHost` and derives `mySide = if (isHost) Side.HOST else Side.GUEST`, used both for `GameEngine(transport, isHost)` and as `GameScreen`'s `mySide` parameter. `GameScreen` receives the `soundEffects` parameter passed into `MathTugOfWarApp`. `Result`'s "Play Again" transitions straight back to `Game` with a fresh `GameEngine`/`MatchState` built on the *same* `transport` (no call to `startHosting`/`startDiscovery` again); "Choose New Team" transitions back to `RosterPick` on the same `transport`. `MainActivity.onCreate` constructs a real `NearbyConnectionsTransport` and a real `AndroidSoundEffects(this)`, and sets `setContent { MathTugOfWarApp(transport, soundEffects) }`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
