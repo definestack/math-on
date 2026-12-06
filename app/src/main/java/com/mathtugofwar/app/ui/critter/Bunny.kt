@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import com.mathtugofwar.app.domain.EyeStyle
 
 private val BUNNY_CREAM = Color(0xFFFFF0DC)
+private val BUNNY_BELLY_LIGHT = Color(0xFFFFF8ED)
 private val BUNNY_SHADOW = Color(0xFFE8D6C0)
 private val BUNNY_INNER_EAR = Color(0xFFF3A49D)
 private val BUNNY_CHEEK = Color(0xFFF6B6AE)
@@ -27,8 +28,8 @@ internal fun DrawScope.drawBunny(teamColor: Color, eyeStyle: EyeStyle) {
     drawBunnyBelly()
     drawBunnyHead()
     drawBunnyEars()
-    drawBunnyFace(eyeStyle)
     drawBunnyArms()
+    drawBunnyFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 66f)
 }
 
@@ -51,7 +52,7 @@ private fun DrawScope.drawBunnyBody() {
 
 /** Bounds X = 40-62, Y = 77-99. */
 private fun DrawScope.drawBunnyBelly() {
-    drawOval(color = BUNNY_SHADOW, topLeft = Offset(40f, 77f), size = Size(22f, 22f))
+    drawOval(color = BUNNY_BELLY_LIGHT, topLeft = Offset(40f, 77f), size = Size(22f, 22f))
 }
 
 /** Bounds X = 23-77, Y = 23-70; soft cheeks, rounded chin. */

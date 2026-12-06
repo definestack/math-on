@@ -23,8 +23,8 @@ internal fun DrawScope.drawKoala(teamColor: Color, eyeStyle: EyeStyle) {
     drawKoalaBelly()
     drawKoalaHead()
     drawKoalaEars()
-    drawKoalaFace(eyeStyle)
     drawKoalaArms()
+    drawKoalaFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 72f)
 }
 

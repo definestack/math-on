@@ -24,8 +24,8 @@ internal fun DrawScope.drawPenguin(teamColor: Color, eyeStyle: EyeStyle) {
     drawPenguinBody()
     drawPenguinFacePatch()
     drawPenguinBelly()
-    drawPenguinFace(eyeStyle)
     drawPenguinFlippers()
+    drawPenguinFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 65f, halfWidth = 8f, triangleHeight = 9f)
 }
 

@@ -3,9 +3,12 @@ package com.mathtugofwar.app.ui.critter
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.mathtugofwar.app.domain.Animal
@@ -43,9 +46,12 @@ data class CharacterStyle(
 
 /**
  * Establishes the shared 100x120 local coordinate system (see [LOCAL_WIDTH]/[LOCAL_HEIGHT]) on
- * this real [DrawScope], scaled to its actual pixel size, then applies [style]'s position, extra
- * scale, mirroring (for the opponent-facing side), and pull-pose tilt -- in that order, so each
- * `drawXxx` function can be written directly against the spec's raw 0-100 / 0-120 numbers.
+ * this real [DrawScope], scaled *uniformly* (fit-by-height, per section 1.1's "all dimensions
+ * must scale proportionally" -- a separate X/Y scale would squash every character, since every
+ * current call site gives `Critter` a square size) and centered horizontally, then applies
+ * [style]'s position, extra scale, mirroring (for the opponent-facing side), and pull-pose tilt
+ * -- in that order, so each `drawXxx` function can be written directly against the spec's raw
+ * 0-100 / 0-120 numbers.
  *
  * Mirroring happens *inside* this local coordinate system (pivoting on local x = 50), not as an
  * outer flip of the whole canvas -- that's what correctly mirrors direction-dependent features
@@ -53,13 +59,11 @@ data class CharacterStyle(
  * just flipping the bounding box.
  */
 private fun DrawScope.withCharacterTransform(style: CharacterStyle, block: DrawScope.() -> Unit) {
+    val uniformScale = (size.height / LOCAL_HEIGHT) * style.scale
+    val horizontalLetterbox = (size.width - LOCAL_WIDTH * uniformScale) / 2f
     withTransform({
-        translate(left = style.x, top = style.y)
-        scale(
-            scaleX = (size.width / LOCAL_WIDTH) * style.scale,
-            scaleY = (size.height / LOCAL_HEIGHT) * style.scale,
-            pivot = Offset.Zero,
-        )
+        translate(left = style.x + horizontalLetterbox, top = style.y)
+        scale(scaleX = uniformScale, scaleY = uniformScale, pivot = Offset.Zero)
         if (!style.facingRight) scale(scaleX = -1f, scaleY = 1f, pivot = Offset(LOCAL_WIDTH / 2f, 0f))
         if (style.pullAmount != 0f) {
             rotate(degrees = -MAX_LEAN_DEGREES * style.pullAmount, pivot = Offset(GRIP_X, GRIP_Y))
@@ -126,6 +130,96 @@ internal fun DrawScope.drawEyesOrStars(
             drawCircle(color = normalEyeColor, radius = normalEyeRadius, center = center)
         }
     }
+}
+
+/**
+ * A short limb ending in a rounded, slightly-outward-offset foot -- every species in
+ * docs/instruction.txt describes "short legs" with "rounded"/"dark" feet this same way.
+ */
+internal fun DrawScope.drawLeg(
+    x: Float,
+    topY: Float,
+    width: Float,
+    height: Float,
+    legColor: Color,
+    footColor: Color,
+    footOffsetX: Float = 0f,
+) {
+    drawRoundRect(
+        color = legColor,
+        topLeft = Offset(x, topY),
+        size = Size(width, height),
+        cornerRadius = CornerRadius(width / 2f, width / 2f),
+    )
+    drawOval(
+        color = footColor,
+        topLeft = Offset(x + footOffsetX - width * 0.15f, topY + height - width * 0.45f),
+        size = Size(width * 1.3f, width * 0.9f),
+    )
+}
+
+/**
+ * An arm reaching from [shoulder] to [reachTo] (the rope grip, per section 1.3's "both hands
+ * gripping the rope... should visibly overlap the rope"), ending in a rounded paw.
+ */
+internal fun DrawScope.drawArm(
+    shoulder: Offset,
+    reachTo: Offset,
+    thickness: Float,
+    armColor: Color,
+    pawColor: Color,
+    pawRadius: Float,
+) {
+    drawLine(color = armColor, start = shoulder, end = reachTo, strokeWidth = thickness, cap = StrokeCap.Round)
+    drawCircle(color = pawColor, radius = pawRadius, center = reachTo)
+}
+
+/** A pointed triangular ear (fox, raccoon), with a smaller inner triangle. */
+internal fun DrawScope.drawPointedEar(center: Offset, width: Float, height: Float, outerColor: Color, innerColor: Color) {
+    val outer = Path().apply {
+        moveTo(center.x - width / 2f, center.y + height / 2f)
+        lineTo(center.x, center.y - height / 2f)
+        lineTo(center.x + width / 2f, center.y + height / 2f)
+        close()
+    }
+    drawPath(path = outer, color = outerColor)
+    val innerWidth = width * 0.5f
+    val innerHeight = height * 0.55f
+    val inner = Path().apply {
+        moveTo(center.x - innerWidth / 2f, center.y + height / 2f - 1f)
+        lineTo(center.x, center.y + height / 2f - innerHeight)
+        lineTo(center.x + innerWidth / 2f, center.y + height / 2f - 1f)
+        close()
+    }
+    drawPath(path = inner, color = innerColor)
+}
+
+/** A round ear (bear, chipmunk, koala's smaller detail work), with a smaller inner circle. */
+internal fun DrawScope.drawRoundEar(center: Offset, radius: Float, outerColor: Color, innerColor: Color) {
+    drawCircle(color = outerColor, radius = radius, center = center)
+    drawCircle(color = innerColor, radius = radius * 0.55f, center = center)
+}
+
+/**
+ * The team-color neckerchief every character wears at the throat (kept from the old bean
+ * renderer, per #12's "keeps the existing team-color neckerchief mechanic"). [centerX]/[chinY]
+ * let each species place it at its own head/body join.
+ */
+internal fun DrawScope.drawNeckerchief(
+    color: Color,
+    centerX: Float = 50f,
+    chinY: Float = 68f,
+    halfWidth: Float = 9f,
+    triangleHeight: Float = 11f,
+) {
+    val triangle = Path().apply {
+        moveTo(centerX - halfWidth, chinY)
+        lineTo(centerX + halfWidth, chinY)
+        lineTo(centerX, chinY + triangleHeight)
+        close()
+    }
+    drawPath(path = triangle, color = color)
+    drawCircle(color = color, radius = 2f, center = Offset(centerX, chinY))
 }
 
 /** Builds a 5-pointed star [Path] centered at [center], used for [EyeStyle.STAR] eyes. */

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.mathtugofwar.app.domain.EyeStyle
 
@@ -27,8 +28,8 @@ internal fun DrawScope.drawRaccoon(teamColor: Color, eyeStyle: EyeStyle) {
     drawRaccoonBelly()
     drawRaccoonHead()
     drawRaccoonEars()
-    drawRaccoonFace(eyeStyle)
     drawRaccoonArms()
+    drawRaccoonFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 70f)
 }
 
@@ -42,9 +43,13 @@ private fun DrawScope.drawRaccoonTail() {
         close()
     }
     drawPath(path = tail, color = RACCOON_LIGHT_GREY)
-    listOf(Offset(10f, 76f), Offset(18f, 88f), Offset(28f, 94f)).forEach { center ->
-        rotate(degrees = -30f, pivot = center) {
-            drawOval(color = RACCOON_DARK_GREY, topLeft = Offset(center.x - 5f, center.y - 10f), size = Size(10f, 20f))
+    // Clipped to the tail's own silhouette, per the spec's "use clipping or nested paths for
+    // stripes" -- otherwise a band near the tip can poke outside the tail's curved outline.
+    clipPath(tail) {
+        listOf(Offset(10f, 76f), Offset(18f, 88f), Offset(28f, 94f)).forEach { center ->
+            rotate(degrees = -30f, pivot = center) {
+                drawOval(color = RACCOON_DARK_GREY, topLeft = Offset(center.x - 5f, center.y - 10f), size = Size(10f, 20f))
+            }
         }
     }
 }
@@ -83,9 +88,6 @@ private fun DrawScope.drawRaccoonEars() {
 }
 
 private fun DrawScope.drawRaccoonFace(eyeStyle: EyeStyle) {
-    // Light grey stripe across the upper face, under the dark mask.
-    drawOval(color = RACCOON_LIGHT_GREY, topLeft = Offset(34f, 30f), size = Size(32f, 10f))
-
     // A single dark-grey mask shape covering the area around both eyes.
     val mask = Path().apply {
         moveTo(33f, 33f)
@@ -96,6 +98,10 @@ private fun DrawScope.drawRaccoonFace(eyeStyle: EyeStyle) {
         close()
     }
     drawPath(path = mask, color = RACCOON_DARK_GREY)
+
+    // Light grey stripe across the upper face (the forehead, above the mask -- drawn after it and
+    // positioned clear of its highest point so it stays visible rather than being covered).
+    drawOval(color = RACCOON_LIGHT_GREY, topLeft = Offset(34f, 18f), size = Size(32f, 8f))
 
     drawOval(color = RACCOON_CREAM, topLeft = Offset(40f, 44f), size = Size(20f, 16f))
 

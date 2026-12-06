@@ -12,6 +12,7 @@ import com.mathtugofwar.app.domain.EyeStyle
 private val FOX_ORANGE = Color(0xFFF47722)
 private val FOX_DARK_ORANGE = Color(0xFFD95616)
 private val FOX_CREAM = Color(0xFFFFF0D5)
+private val FOX_INNER_EAR = Color(0xFFFFE3C0)
 private val FOX_DARK_BROWN = Color(0xFF754126)
 private val FOX_FEATURE = Color(0xFF241C18)
 private val FOX_TONGUE = Color(0xFFF2A0A8)
@@ -27,8 +28,8 @@ internal fun DrawScope.drawFox(teamColor: Color, eyeStyle: EyeStyle) {
     drawFoxBelly()
     drawFoxHead()
     drawFoxEars()
-    drawFoxFace(eyeStyle)
     drawFoxArms()
+    drawFoxFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 70f)
 }
 
@@ -59,7 +60,7 @@ private fun DrawScope.drawFoxLegs() {
 
 /** Bounds X = 31-69, Y = 65-105; tilted back ~12 degrees. */
 private fun DrawScope.drawFoxBody() {
-    rotate(degrees = 12f, pivot = Offset(50f, 95f)) {
+    rotate(degrees = -12f, pivot = Offset(50f, 95f)) {
         drawOval(color = FOX_ORANGE, topLeft = Offset(31f, 65f), size = Size(38f, 40f))
     }
 }
@@ -84,8 +85,8 @@ private fun DrawScope.drawFoxHead() {
 }
 
 private fun DrawScope.drawFoxEars() {
-    drawPointedEar(center = Offset(30f, 15f), width = 16f, height = 22f, outerColor = FOX_ORANGE, innerColor = FOX_CREAM)
-    drawPointedEar(center = Offset(63f, 8f), width = 16f, height = 22f, outerColor = FOX_ORANGE, innerColor = FOX_CREAM)
+    drawPointedEar(center = Offset(30f, 15f), width = 16f, height = 22f, outerColor = FOX_ORANGE, innerColor = FOX_INNER_EAR)
+    drawPointedEar(center = Offset(63f, 8f), width = 16f, height = 22f, outerColor = FOX_ORANGE, innerColor = FOX_INNER_EAR)
 }
 
 private fun DrawScope.drawFoxFace(eyeStyle: EyeStyle) {

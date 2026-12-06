@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
-import com.mathtugofwar.app.ui.theme.Parchment
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.WoodCard
 
@@ -51,6 +50,12 @@ private val CARD_SIZE = 64.dp
 
 /** Neutral neckerchief color shown while picking, before a team color is assigned. */
 private val UNASSIGNED_TEAM_COLOR = Color.Gray
+
+// A mid-tone neutral rather than the near-white Parchment: Parchment leaves the near-white bunny
+// (#FFF0DC) with almost no contrast against it, while this tone still contrasts against the
+// card's brown background for every species -- a single uniform fix that doesn't depend on
+// judging each species' closeness to the card color by eye.
+private val CRITTER_BACKDROP = Color(0xFFD9D2C4)
 
 /**
  * Lets a player pick their critter from all seven [Animal]s.
@@ -73,6 +78,7 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlankButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
                 Text("Back to Menu")
@@ -102,7 +108,7 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .background(Parchment, CircleShape),
+                                            .background(CRITTER_BACKDROP, CircleShape),
                                     ) {
                                         Critter(
                                             animal = animal,

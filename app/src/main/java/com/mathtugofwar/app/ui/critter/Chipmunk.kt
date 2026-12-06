@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.mathtugofwar.app.domain.EyeStyle
 
 private val CHIPMUNK_BROWN = Color(0xFFC98239)
@@ -27,8 +28,8 @@ internal fun DrawScope.drawChipmunk(teamColor: Color, eyeStyle: EyeStyle) {
     drawChipmunkHead()
     drawChipmunkEars()
     drawChipmunkForeheadStripes()
-    drawChipmunkFace(eyeStyle)
     drawChipmunkArms()
+    drawChipmunkFace(eyeStyle)
     drawNeckerchief(teamColor, chinY = 68f)
 }
 
@@ -44,17 +45,19 @@ private fun DrawScope.drawChipmunkTail() {
         close()
     }
     drawPath(path = tail, color = CHIPMUNK_BROWN)
-    listOf(
-        Path().apply {
-            moveTo(30f, 60f)
-            quadraticTo(14f, 62f, 10f, 78f)
-        },
-        Path().apply {
-            moveTo(32f, 70f)
-            quadraticTo(18f, 78f, 18f, 92f)
-        },
-    ).forEach { stripe ->
-        drawPath(path = stripe, color = CHIPMUNK_DARK_BROWN, style = Stroke(width = 2.2f))
+    clipPath(tail) {
+        listOf(
+            Path().apply {
+                moveTo(30f, 60f)
+                quadraticTo(14f, 62f, 10f, 78f)
+            },
+            Path().apply {
+                moveTo(32f, 70f)
+                quadraticTo(18f, 78f, 18f, 92f)
+            },
+        ).forEach { stripe ->
+            drawPath(path = stripe, color = CHIPMUNK_DARK_BROWN, style = Stroke(width = 2.2f))
+        }
     }
 }
 

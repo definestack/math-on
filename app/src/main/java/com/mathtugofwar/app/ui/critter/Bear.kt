@@ -27,8 +27,8 @@ internal fun DrawScope.drawBear(teamColor: Color, eyeStyle: EyeStyle) {
     drawBearBelly()
     drawBearHead()
     drawBearEars()
-    drawBearMuzzle(eyeStyle)
     drawBearArms()
+    drawBearMuzzle(eyeStyle)
     drawNeckerchief(teamColor, chinY = 70f)
 }
 
@@ -39,7 +39,7 @@ private fun DrawScope.drawBearLegs() {
 
 /** Bounds X = 30-72, Y = 57-106; slight backward lean. */
 private fun DrawScope.drawBearBody() {
-    rotate(degrees = 8f, pivot = Offset(51f, 95f)) {
+    rotate(degrees = -8f, pivot = Offset(51f, 95f)) {
         drawOval(color = BEAR_BROWN, topLeft = Offset(30f, 57f), size = Size(42f, 49f))
     }
 }

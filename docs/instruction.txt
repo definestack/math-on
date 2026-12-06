@@ -1,0 +1,645 @@
+# Kotlin Canvas – Individual Animal Character Blueprints
+
+## Objective
+
+Implement seven distinct cartoon animal characters for a 2D tug-of-war game using Jetpack Compose Canvas.
+
+This specification describes the actual geometry of each animal.
+
+Do not interpret these as generic cartoon animals. Follow the specified head shapes, body proportions, ears, tails, facial features and colours.
+
+Each character must be independently drawable and reusable.
+
+**No image assets, SVGs, PNGs, vector drawables, Lottie or external illustration libraries.**
+
+Use only Kotlin Canvas drawing primitives.
+
+---
+
+# 1. Common Character Drawing System
+
+## 1.1 Coordinate System
+
+Every character must be drawn inside a local coordinate system:
+
+- Width: 100 units.
+- Height: 120 units.
+- Origin: top-left.
+- X increases towards the right.
+- Y increases downwards.
+
+All dimensions must scale proportionally.
+
+The character's default orientation is facing RIGHT.
+
+For the right-side team, mirror the complete character horizontally.
+
+Do not create separate left-facing and right-facing character implementations.
+
+## 1.2 Common Body Proportions
+
+All characters should follow a consistent chibi illustration style.
+
+| Feature | Approximate dimensions |
+|---|---|
+| Head | 48–55 units wide |
+| Head height | 42–48 units |
+| Body | 34–40 units wide |
+| Body height | 38–45 units |
+| Eyes | 4–5 units |
+| Arms | 8–11 units thick |
+| Legs | 10–13 units thick |
+| Feet | Rounded |
+
+The head should be disproportionately large compared to the body.
+
+The characters should have:
+- Rounded silhouettes.
+- Large heads.
+- Compact bodies.
+- Short legs.
+- Small expressive faces.
+- Soft cream-coloured belly or muzzle.
+- Dark brown or dark grey facial details.
+
+Avoid making them look like stick figures or circles connected by lines.
+
+## 1.3 Common Tug-of-War Pose
+
+Every animal must have a recognizable pulling pose.
+
+Canonical orientation: facing right.
+
+- Head slightly forward.
+- Torso leaning backwards.
+- Hips positioned behind the shoulders.
+- Both arms extended towards the rope.
+- Two hands gripping the rope.
+- Front leg slightly bent.
+- Rear leg extended backwards.
+- Feet planted on the ground.
+- Tail extending behind the character where applicable.
+
+The rope grip should be at approximately Y = 65.
+
+Both hands should visibly overlap the rope.
+
+Use rounded shapes for arms and paws rather than thin lines.
+
+## 1.4 Common Drawing Layers
+
+Draw each character in this order:
+
+1. Tail.
+2. Rear leg.
+3. Body.
+4. Belly.
+5. Front leg.
+6. Head.
+7. Ears.
+8. Muzzle and facial patches.
+9. Arms.
+10. Hands.
+11. Eyes.
+12. Nose.
+13. Mouth.
+14. Optional highlights.
+
+The head, body, arms and legs should have smooth transitions.
+
+Use `Path` for distinctive silhouettes and ovals/round rectangles for simpler anatomy.
+
+---
+
+# 2. FOX CHARACTER
+
+## Visual identity
+
+A cute orange fox with a large pointed-eared head, cream muzzle and a large bushy tail.
+
+The tail is the most important identifying feature.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main orange | #F47722 |
+| Dark orange | #D95616 |
+| Cream | #FFF0D5 |
+| Inner ears | #FFE3C0 |
+| Dark brown paws | #754126 |
+| Eyes and nose | #241C18 |
+
+### Geometry
+
+**Tail**
+- Draw behind the body.
+- Large curved, bushy tail extending towards the left.
+- Approximate bounds: X = 0–38, Y = 56–100.
+- Use a custom curved Path.
+- Tail should widen towards the outer end.
+- Add a cream-coloured tip covering approximately the last 20% of the tail.
+
+**Body**
+- Rounded oval.
+- Bounds: X = 31–69, Y = 65–105.
+- Orange fill.
+- Tilt backwards approximately 12 degrees.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 39–62, Y = 76–99.
+
+**Head**
+- Large rounded custom Path.
+- Bounds: X = 23–77, Y = 13–65.
+- Wider towards the cheeks.
+- Slightly tapered muzzle towards the right.
+
+**Ears**
+- Two pointed triangular ears.
+- One positioned around X = 30, Y = 15.
+- Other around X = 63, Y = 8.
+- Orange outer shapes.
+- Smaller cream inner triangles.
+
+**Face**
+- Cream lower-face region.
+- Two small black oval eyes.
+- Small dark triangular nose.
+- Smiling open mouth with a small pink tongue.
+
+**Arms**
+- Two orange rounded arms extending towards X = 78.
+- Dark brown rounded paws gripping the rope.
+
+**Legs**
+- Two short orange legs.
+- Dark brown feet.
+- Feet should point slightly outward.
+
+The fox must be immediately recognizable through its pointed ears, orange coat and large cream-tipped tail.
+
+---
+
+# 3. BUNNY CHARACTER
+
+## Visual identity
+
+A cute white/cream bunny with two tall ears, pink inner ears, round cheeks and a small fluffy tail.
+
+The long ears are its primary identifying feature.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main body | #FFF0DC |
+| Shadow/edge | #E8D6C0 |
+| Inner ears | #F3A49D |
+| Cheeks | #F6B6AE |
+| Nose | #D98782 |
+| Eyes | #211B18 |
+
+### Geometry
+
+**Tail**
+- Small fluffy round tail.
+- Bounds: X = 19–34, Y = 83–101.
+- Use three overlapping circles.
+
+**Body**
+- Compact oval.
+- Bounds: X = 33–69, Y = 65–105.
+- Cream fill.
+
+**Belly**
+- Slightly lighter oval.
+- Bounds: X = 40–62, Y = 77–99.
+
+**Head**
+- Large rounded oval.
+- Bounds: X = 23–77, Y = 23–70.
+- Soft cheeks and rounded chin.
+
+**Ears**
+- Two long upright oval shapes.
+- Left ear: X = 29–43, Y = 0–37.
+- Right ear: X = 48–64, Y = 0–33.
+- Slightly different angles.
+- Pink inner ear ovals positioned inside the outer ears.
+
+**Face**
+- Small black oval eyes.
+- Pink circular cheeks.
+- Tiny pink triangular nose.
+- Small smiling mouth.
+- Two visible small front teeth.
+
+**Arms**
+- Short cream arms reaching forward.
+- Rounded paws gripping the rope.
+
+**Legs**
+- Two short rounded legs.
+- Cream feet.
+- Slightly spread stance.
+
+The bunny must have unmistakably long ears. Do not make it look like a bear with long decorations.
+
+---
+
+# 4. BEAR CHARACTER
+
+## Visual identity
+
+A friendly brown bear with a large round head, circular ears, prominent muzzle and compact muscular body.
+
+The round ears and muzzle distinguish it.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main brown | #A95D2E |
+| Dark brown | #663719 |
+| Ear interiors | #D99256 |
+| Muzzle | #F6C38D |
+| Belly | #F5C995 |
+| Eyes | #211913 |
+
+### Geometry
+
+**Body**
+- Large rounded oval.
+- Bounds: X = 30–72, Y = 57–106.
+- Brown fill.
+- Slight backward lean.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 39–63, Y = 73–101.
+
+**Head**
+- Large circular/oval head.
+- Bounds: X = 22–78, Y = 13–68.
+- Brown fill.
+
+**Ears**
+- Two circular ears.
+- Left: X = 22–42, Y = 8–31.
+- Right: X = 60–80, Y = 5–29.
+- Smaller lighter brown circles inside.
+
+**Muzzle**
+- Large rounded cream-brown muzzle patch.
+- Positioned around X = 51–72, Y = 43–61.
+- Dark brown or black oval nose.
+
+**Face**
+- Two black oval eyes.
+- Slightly angled eyebrows.
+- Open smiling mouth.
+- Small pink tongue.
+
+**Arms**
+- Thick brown arms.
+- Both extend forward.
+- Rounded dark-brown paws gripping the rope.
+
+**Legs**
+- Short thick brown legs.
+- Large rounded feet.
+
+The bear should look slightly heavier and stronger than the other animals.
+
+---
+
+# 5. RACCOON CHARACTER
+
+## Visual identity
+
+A grey raccoon with a distinctive dark eye mask, pointed ears and a large striped bushy tail.
+
+The eye mask and striped tail are essential.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main grey | #96959C |
+| Dark grey | #48484E |
+| Light grey | #D8D7D9 |
+| Cream | #F5EADB |
+| Nose | #252329 |
+
+### Geometry
+
+**Tail**
+- Large bushy tail extending backwards.
+- Bounds: X = 0–40, Y = 58–102.
+- Curved custom Path.
+- Alternating dark and light grey curved bands.
+- Use clipping or nested paths for stripes.
+- Tail should be thick, not thin.
+
+**Body**
+- Rounded grey oval.
+- Bounds: X = 33–69, Y = 65–105.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 40–62, Y = 78–100.
+
+**Head**
+- Rounded head with slightly pointed cheeks.
+- Bounds: X = 22–78, Y = 17–67.
+
+**Ears**
+- Two pointed triangular ears.
+- Grey outer ears.
+- Dark inner triangles.
+
+**Eye mask**
+- A single dark grey mask shape across both eyes.
+- Use a custom Path.
+- The mask should cover the area surrounding both eyes.
+- Add a light grey stripe across the upper face.
+
+**Face**
+- Two black eyes visible inside the mask.
+- Small dark nose.
+- Cream muzzle.
+- Smiling mouth.
+
+**Arms**
+- Grey rounded arms.
+- Darker grey paws gripping the rope.
+
+**Legs**
+- Short grey legs.
+- Dark grey feet.
+
+The raccoon must be clearly distinguishable from the bear even at small screen sizes.
+
+---
+
+# 6. CHIPMUNK CHARACTER
+
+## Visual identity
+
+A small brown chipmunk with a large striped bushy tail, small rounded ears and distinctive forehead stripes.
+
+The striped tail and forehead markings are its primary features.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main brown | #C98239 |
+| Dark brown | #78401F |
+| Light cream | #FFE7C1 |
+| Cheeks | #F2B89B |
+| Eyes | #241C18 |
+
+### Geometry
+
+**Tail**
+- Large curved bushy tail.
+- Bounds: X = 0–43, Y = 52–103.
+- Curled or S-shaped silhouette.
+- Main brown fill.
+- Two or three dark curved stripes following the tail contour.
+
+**Body**
+- Small rounded brown oval.
+- Bounds: X = 34–68, Y = 65–105.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 41–61, Y = 78–100.
+
+**Head**
+- Rounded oval.
+- Bounds: X = 24–76, Y = 20–67.
+
+**Ears**
+- Two small rounded ears.
+- Brown outer shape.
+- Pink/cream inner detail.
+
+**Forehead stripes**
+- Two or three narrow dark curved lines.
+- Start near the top of the head and follow its curvature towards the forehead.
+
+**Face**
+- Large cream muzzle.
+- Two small black eyes.
+- Tiny dark nose.
+- Two visible front teeth.
+- Happy expression.
+
+**Arms**
+- Brown rounded arms extending forward.
+- Rounded brown paws gripping the rope.
+
+**Legs**
+- Short brown legs.
+- Darker feet.
+
+Do not make the chipmunk resemble the fox. It should have a smaller rounded head, smaller ears and a distinctly striped tail.
+
+---
+
+# 7. KOALA CHARACTER
+
+## Visual identity
+
+A cute grey koala with oversized round fluffy ears, a large dark oval nose and a cream belly.
+
+Its enormous ears and distinctive nose make it recognizable.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Main grey | #96939B |
+| Dark grey | #55535B |
+| Light grey | #C7C4CC |
+| Ear interiors | #F5E7D5 |
+| Belly | #F7EBDD |
+| Nose | #343238 |
+
+### Geometry
+
+**Body**
+- Compact rounded oval.
+- Bounds: X = 34–69, Y = 65–105.
+- Grey fill.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 41–63, Y = 78–100.
+
+**Head**
+- Large rounded oval.
+- Bounds: X = 20–80, Y = 17–70.
+
+**Ears**
+- Two oversized round ears.
+- Left ear bounds: X = 8–38, Y = 12–49.
+- Right ear bounds: X = 63–93, Y = 8–47.
+- Grey outer circles.
+- Cream inner circles.
+- Slightly irregular scalloped outer edges can be created using overlapping circles.
+
+**Nose**
+- Large dark grey vertical oval.
+- Positioned in the centre of the face.
+- Approximate bounds: X = 45–60, Y = 39–58.
+
+**Face**
+- Small black eyes.
+- Large nose.
+- Cream muzzle area.
+- Smiling mouth beneath the nose.
+
+**Arms**
+- Grey rounded arms extending towards the rope.
+- Rounded paws.
+
+**Legs**
+- Short grey legs.
+- Darker grey feet.
+
+The koala must not resemble the bear. Its oversized ears and large oval nose should dominate its face.
+
+---
+
+# 8. PENGUIN CHARACTER
+
+## Visual identity
+
+A cute navy-blue penguin with a rounded upright body, white face/belly, yellow beak and yellow feet.
+
+Unlike the other animals, it should have a compact, almost egg-shaped silhouette.
+
+### Colour palette
+
+| Part | Colour |
+|---|---|
+| Navy | #253B65 |
+| Dark navy | #192B4C |
+| Cream white | #FFF4E4 |
+| Beak | #FFC51B |
+| Feet | #F6B900 |
+| Eyes | #211D1B |
+
+### Geometry
+
+**Body**
+- Large vertical oval.
+- Bounds: X = 20–80, Y = 25–108.
+- Navy blue fill.
+- Slightly wider at the bottom.
+
+**Head**
+- Integrated into the body silhouette.
+- Rounded upper section.
+- Avoid a clearly separate neck.
+
+**Face patch**
+- Large cream oval/rounded patch.
+- Bounds: X = 28–73, Y = 38–77.
+- Positioned on the front of the body.
+
+**Belly**
+- Cream oval.
+- Bounds: X = 31–72, Y = 67–101.
+
+**Eyes**
+- Two small black oval eyes.
+- Positioned symmetrically.
+
+**Beak**
+- Small yellow downward-pointing triangle or rounded diamond.
+- Positioned between and slightly below the eyes.
+
+**Arms / Flippers**
+- Two short navy oval flippers.
+- Extend horizontally towards the rope.
+- Rounded tips should grip the rope.
+
+**Feet**
+- Two small yellow flattened ovals.
+- Positioned at the bottom.
+- Slightly separated.
+
+The penguin should not have a visible tail or animal-like legs. Its silhouette must remain egg-shaped.
+
+---
+
+# 9. Character Renderer API
+
+Create separate drawing functions:
+
+```kotlin
+fun DrawScope.drawFox(...)
+fun DrawScope.drawBunny(...)
+fun DrawScope.drawBear(...)
+fun DrawScope.drawRaccoon(...)
+fun DrawScope.drawChipmunk(...)
+fun DrawScope.drawKoala(...)
+fun DrawScope.drawPenguin(...)
+```
+
+Use a shared configuration:
+
+```kotlin
+data class CharacterStyle(
+    val x: Float,
+    val y: Float,
+    val scale: Float,
+    val facingRight: Boolean,
+    val pullAmount: Float
+)
+```
+
+All character-specific drawing must be implemented inside reusable functions.
+
+The common rendering system should support:
+- Scaling.
+- Horizontal mirroring.
+- Position changes.
+- Body rotation.
+- Pulling animation.
+- Small idle movements.
+
+---
+
+# 10. Mandatory Visual Validation
+
+Do not assume that the first implementation is visually correct.
+
+Create a character showcase screen containing all seven animals.
+
+Render them:
+- At the same scale.
+- In the same tug-of-war pose.
+- Facing right initially.
+- Against a plain white background.
+- With no background scene or additional UI.
+
+Compare the results against the individual character specifications.
+
+Fix:
+- Incorrect head/body proportions.
+- Missing animal-specific features.
+- Poor tail shapes.
+- Incorrect ear shapes.
+- Disconnected arms and hands.
+- Unnatural pulling poses.
+
+Do not proceed to integrating the characters into the complete game scene until the individual characters are visually satisfactory.
+
+**Final requirement:** Each character must be identifiable from its silhouette alone, even without its facial details. Prioritize the distinctive ears, head silhouette, tail and body shape of each animal.
