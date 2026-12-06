@@ -8,17 +8,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +55,9 @@ import com.mathtugofwar.app.ui.theme.FlagColor
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HostTeamColor
+import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.PlankDark
+import com.mathtugofwar.app.ui.theme.PlankLight
 import com.mathtugofwar.app.ui.theme.PlankPanel
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.PoleColor
@@ -132,6 +133,7 @@ fun GameScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -339,7 +341,6 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
 /** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. */
 @Composable
 private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit) {
-    val keyColors = ButtonDefaults.buttonColors(containerColor = PlankDark, contentColor = PlankText)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -347,19 +348,19 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
                     KeypadKey(
                         label = digit.toString(),
                         tag = "keypad-digit-$digit",
-                        colors = keyColors,
                         onClick = { onDigit(digit) },
                     )
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            KeypadKey(label = "←", tag = "keypad-backspace", colors = keyColors, onClick = onBackspace)
-            KeypadKey(label = "0", tag = "keypad-digit-0", colors = keyColors, onClick = { onDigit(0) })
+            KeypadKey(label = "←", tag = "keypad-backspace", onClick = onBackspace)
+            KeypadKey(label = "0", tag = "keypad-digit-0", onClick = { onDigit(0) })
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
-                colors = ButtonDefaults.buttonColors(containerColor = HostTeamColor, contentColor = PlankText),
+                accentTop = HostTeamColor,
+                accentBottom = HostTeamColor,
                 onClick = onSubmit,
             )
         }
@@ -370,13 +371,14 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
 private fun RowScope.KeypadKey(
     label: String,
     tag: String,
-    colors: ButtonColors,
+    accentTop: Color = PlankLight,
+    accentBottom: Color = PlankDark,
     onClick: () -> Unit,
 ) {
-    Button(
+    PlankButton(
         onClick = onClick,
-        colors = colors,
-        shape = RoundedCornerShape(8.dp),
+        accentTop = accentTop,
+        accentBottom = accentBottom,
         modifier = Modifier
             .weight(1f)
             .height(KEY_HEIGHT)

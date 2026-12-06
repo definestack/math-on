@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import org.junit.Assert.assertEquals
@@ -25,6 +26,14 @@ class LobbyScreenTest {
         composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
         composeRule.onNodeWithText("Host Game").assertExists()
         composeRule.onNodeWithText("Join Game").assertExists()
+    }
+
+    @Test
+    fun `content is vertically centered, not pinned to the top`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
+        val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
+        val buttonTop = composeRule.onNodeWithText("Host Game").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(buttonTop > rootHeight / 8)
     }
 
     @Test

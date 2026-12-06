@@ -116,6 +116,8 @@ fun PlankButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    accentTop: Color = PlankLight,
+    accentBottom: Color = PlankDark,
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = if (enabled) 1f else 0.5f
@@ -132,7 +134,7 @@ fun PlankButton(
         contentPadding = ButtonDefaults.ContentPadding,
         modifier = modifier
             .background(
-                brush = Brush.verticalGradient(listOf(PlankLight.copy(alpha = alpha), PlankDark.copy(alpha = alpha))),
+                brush = Brush.verticalGradient(listOf(accentTop.copy(alpha = alpha), accentBottom.copy(alpha = alpha))),
                 shape = RoundedCornerShape(8.dp),
             )
             .border(2.dp, PoleColor.copy(alpha = alpha), RoundedCornerShape(8.dp)),
