@@ -3,7 +3,9 @@ package com.mathtugofwar.app.ui.result
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import com.mathtugofwar.app.domain.Animal
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,5 +36,15 @@ class ResultScreenTest {
         composeRule.onNodeWithText("Penguin squad put up a real fight — rematch?").assertExists()
         composeRule.onNodeWithTag("confetti").assertDoesNotExist()
         composeRule.onNodeWithText("Rematch").assertExists()
+    }
+
+    @Test
+    fun `content is vertically centered, not pinned to the top`() {
+        composeRule.setContent {
+            ResultScreen(didWin = false, teamName = "2", animal = Animal.PENGUIN, onPlayAgain = {}, onChooseNewTeam = {})
+        }
+        val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
+        val bannerTop = composeRule.onNodeWithText("Good game! So close, Team 2").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(bannerTop > rootHeight / 8)
     }
 }

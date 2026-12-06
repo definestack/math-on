@@ -1,10 +1,16 @@
 package com.mathtugofwar.app.ui.lobby
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.net.ConnectionStatus
@@ -31,7 +38,7 @@ import com.mathtugofwar.app.ui.theme.PlankPanel
 
 private const val PERMISSION_DENIED_MESSAGE =
     "To find your friend's phone, please allow the Nearby devices (or Location) permission, then " +
-        "try again. If you aren't asked again, turn it on in Settings > Apps > Math Tug-of-War > " +
+        "try again. If you aren't asked again, turn it on in Settings > Apps > Math-On > " +
         "Permissions."
 
 private const val START_FAILED_MESSAGE =
@@ -133,7 +140,14 @@ fun LobbyScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         ForestBackground(modifier = Modifier.fillMaxSize())
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
             localDisplayName?.let { name ->
                 PlankPanel {
                     Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)
@@ -150,7 +164,7 @@ fun LobbyScreen(
                     }
                 },
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Host Game")
             }
@@ -166,14 +180,14 @@ fun LobbyScreen(
                     }
                 },
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Join Game")
             }
             PlankButton(
                 onClick = onPlayComputer,
                 enabled = canPickRole,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Play vs Computer")
             }
@@ -181,7 +195,7 @@ fun LobbyScreen(
             if (isHost != null) {
                 PlankButton(
                     onClick = { endAttempt(message = null) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Back")
                 }
@@ -197,7 +211,7 @@ fun LobbyScreen(
                 discoveredEndpoints.forEach { (endpointId, endpointName) ->
                     PlankButton(
                         onClick = { transport.acceptConnection(endpointId) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(endpointName)
                     }

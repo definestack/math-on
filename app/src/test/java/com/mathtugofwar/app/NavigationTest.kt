@@ -33,6 +33,24 @@ class NavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
+    fun `the app shows the splash screen first, then advances to the Lobby on its own`() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithTag("splash-screen").assertExists()
+        composeRule.onNodeWithText("Host Game").assertDoesNotExist()
+
+        // advanceTimeBy rounds down to whole 16ms frame steps, so a small buffer ensures the
+        // splash's frame-counting loop (which also only observes whole-frame boundaries) actually
+        // crosses the threshold rather than landing a few ms short of it.
+        composeRule.mainClock.advanceTimeBy(SPLASH_DURATION_MS + 100)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("splash-screen").assertDoesNotExist()
+        composeRule.onNodeWithText("Host Game").assertExists()
+    }
+
+    @Test
     fun `full flow from lobby through roster and difficulty reaches the game screen`() {
         val host = FakeConnectionTransport()
         val guest = FakeConnectionTransport()
