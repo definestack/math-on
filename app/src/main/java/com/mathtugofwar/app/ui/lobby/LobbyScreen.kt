@@ -1,5 +1,6 @@
 package com.mathtugofwar.app.ui.lobby
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.net.ConnectionStatus
@@ -136,7 +138,13 @@ fun LobbyScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         ForestBackground(modifier = Modifier.fillMaxSize())
-        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
             localDisplayName?.let { name ->
                 PlankPanel {
                     Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)

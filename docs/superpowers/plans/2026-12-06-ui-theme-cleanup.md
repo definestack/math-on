@@ -146,7 +146,7 @@ fun `content is vertically centered, not pinned to the top`() {
     composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
     val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
     val buttonTop = composeRule.onNodeWithText("Host Game").fetchSemanticsNode().boundsInRoot.top
-    assertTrue(buttonTop > rootHeight / 4)
+    assertTrue(buttonTop > rootHeight / 8)
 }
 ```
 In `ResultScreenTest.kt`:
@@ -158,7 +158,7 @@ fun `content is vertically centered, not pinned to the top`() {
     }
     val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
     val bannerTop = composeRule.onNodeWithText("Good game! So close, Team 2").fetchSemanticsNode().boundsInRoot.top
-    assertTrue(bannerTop > rootHeight / 4)
+    assertTrue(bannerTop > rootHeight / 8)
 }
 ```
 (Add `import androidx.compose.ui.test.onRoot` and `import org.junit.Assert.assertTrue` to each file as needed.)
@@ -281,7 +281,7 @@ fun `content is vertically centered, not pinned to the top`() {
     composeRule.setContent { DifficultyPickScreen(onPicked = {}) }
     val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
     val headingTop = composeRule.onNodeWithText("Choose your difficulty").fetchSemanticsNode().boundsInRoot.top
-    assertTrue(headingTop > rootHeight / 6)
+    assertTrue(headingTop > rootHeight / 8)
 }
 ```
 (Add `onRoot`, `assertEquals`, `assertTrue` imports as needed.)

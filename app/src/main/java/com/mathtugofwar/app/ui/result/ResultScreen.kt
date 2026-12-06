@@ -59,9 +59,10 @@ fun ResultScreen(
         ForestBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (didWin) {
