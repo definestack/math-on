@@ -40,11 +40,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * - The discovering device calls [startDiscovery]. Finding an endpoint only reports it via
  *   `onDeviceFound`, for UI display (e.g. a list of nearby devices) -- it does **not** request a
  *   connection by itself. A connection to a specific discovered endpoint is only requested when
- *   [acceptConnection] is called for it, which a later task's UI does in response to the player
- *   explicitly tapping that device's row. Once that request is made, Nearby's own
- *   `onConnectionInitiated` completing on this device is auto-accepted with no further
- *   confirmation step, because the player's tap already was the one explicit "connect" action on
- *   this side of the handshake.
+ *   [acceptConnection] is called for it, in response to the player tapping that device's row.
+ *   Nearby's own `onConnectionInitiated` completing on this device then surfaces the handshake's
+ *   `authenticationDigits` through that call's `onConnectionPending`, gated behind the player's
+ *   explicit [confirmConnection]/[rejectConnection] once they've checked the code matches their
+ *   friend's screen -- the same two-step confirmation the host side already goes through.
  */
 class NearbyConnectionsTransport(
     context: Context,
@@ -65,13 +65,19 @@ class NearbyConnectionsTransport(
     // Set only by startHosting. Its presence is how onConnectionInitiated (and acceptConnection)
     // tell the two roles apart: non-null means this instance is the host, which must wait for an
     // explicit player decision (surfaced via this callback) before accepting/rejecting; null
-    // means this instance is the discoverer, which only ever calls acceptConnection for an
-    // endpoint the player themselves picked, so Nearby's own handshake confirmation on this side
-    // can complete without a second confirmation step.
-    private var onIncomingRequest: ((endpointId: String, endpointName: String) -> Unit)? = null
+    // means this instance is the discoverer, which requests a connection for an endpoint the
+    // player themselves picked, then -- like the host -- waits for an explicit confirmation of
+    // the handshake's authenticationDigits before completing it.
+    private var onIncomingRequest: ((endpointId: String, endpointName: String, authenticationDigits: String) -> Unit)? = null
 
     // Set only by startDiscovery.
     private var onDeviceFound: ((endpointId: String, endpointName: String) -> Unit)? = null
+
+    // Discoverer side only: the reviewer callback from the most recent acceptConnection() call,
+    // and the endpoint it's currently pending for -- set when onConnectionInitiated surfaces the
+    // code, consumed by confirmConnection()/rejectConnection().
+    private var onConnectionPending: ((authenticationDigits: String) -> Unit)? = null
+    private var pendingDiscovererEndpointId: String? = null
 
     // The endpoint send() currently targets, set once a connection succeeds and cleared on
     // failure/disconnect.
@@ -95,14 +101,13 @@ class NearbyConnectionsTransport(
             val hostRequestCallback = onIncomingRequest
             if (hostRequestCallback != null) {
                 // Host side: hand control to the player's explicit accept/reject decision.
-                hostRequestCallback(endpointId, connectionInfo.endpointName)
+                hostRequestCallback(endpointId, connectionInfo.endpointName, connectionInfo.authenticationDigits)
             } else {
-                // Discoverer side: this device only ever requests a connection (see
-                // acceptConnection below) as a direct result of the player tapping a specific
-                // discovered device, so that tap is already this side's confirmation -- complete
-                // the handshake now with no further prompt.
-                connectionsClient.acceptConnection(endpointId, payloadCallback)
-                    .logOnFailure("acceptConnection (auto, discoverer side)")
+                // Discoverer side: the player already tapped a specific discovered device (see
+                // acceptConnection below), but the handshake is now held pending -- surface the
+                // code for review and wait for an explicit confirmConnection()/rejectConnection().
+                pendingDiscovererEndpointId = endpointId
+                onConnectionPending?.invoke(connectionInfo.authenticationDigits)
             }
         }
 
@@ -146,7 +151,7 @@ class NearbyConnectionsTransport(
 
     override fun startHosting(
         onStartFailed: (reason: String) -> Unit,
-        onIncomingRequest: (endpointId: String, endpointName: String) -> Unit,
+        onIncomingRequest: (endpointId: String, endpointName: String, authenticationDigits: String) -> Unit,
     ) {
         this.onIncomingRequest = onIncomingRequest
         this.onDeviceFound = null
@@ -175,22 +180,33 @@ class NearbyConnectionsTransport(
         ).onStartFailureDisconnect("startDiscovery", onStartFailed)
     }
 
-    override fun acceptConnection(endpointId: String) {
+    override fun acceptConnection(endpointId: String, onConnectionPending: (authenticationDigits: String) -> Unit) {
         if (onIncomingRequest != null) {
             // Host side: onConnectionInitiated already fired for this endpoint and handed the
             // decision to the player via onIncomingRequest; this call is their "accept".
+            // onConnectionPending is not used on this path -- the host already got its own code
+            // through onIncomingRequest.
             connectionsClient.acceptConnection(endpointId, payloadCallback).logOnFailure("acceptConnection")
         } else {
             // Discoverer side: this is the player's explicit "connect to this device" action
             // (e.g. tapping its row in a discovered-devices list). Nothing was requested for this
-            // endpoint before now -- request the connection here, and onConnectionInitiated's
-            // discoverer-side branch above will auto-accept once Nearby confirms it.
+            // endpoint before now -- request the connection here. onConnectionInitiated's
+            // discoverer-side branch above will surface the resulting authenticationDigits through
+            // onConnectionPending, and only confirmConnection actually completes the handshake.
+            this.onConnectionPending = onConnectionPending
             connectionsClient.requestConnection(localEndpointName, endpointId, connectionLifecycleCallback)
                 .onStartFailureDisconnect("requestConnection")
         }
     }
 
+    override fun confirmConnection(endpointId: String) {
+        if (endpointId != pendingDiscovererEndpointId) return
+        pendingDiscovererEndpointId = null
+        connectionsClient.acceptConnection(endpointId, payloadCallback).logOnFailure("acceptConnection (discoverer confirm)")
+    }
+
     override fun rejectConnection(endpointId: String) {
+        pendingDiscovererEndpointId = null
         connectionsClient.rejectConnection(endpointId).logOnFailure("rejectConnection")
     }
 
@@ -212,6 +228,8 @@ class NearbyConnectionsTransport(
         // next time; a stale onIncomingRequest would make a former host's "Join" act as a host.
         onIncomingRequest = null
         onDeviceFound = null
+        onConnectionPending = null
+        pendingDiscovererEndpointId = null
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
     }
 

@@ -70,6 +70,7 @@ class NavigationTest {
         // acceptConnection (see LobbyScreenTest's host-flow test), so this simulates the guest
         // player tapping the discovered host's row on their own device.
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
@@ -110,6 +111,7 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.waitForIdle()
 
         // The guest is ready while the host is still choosing its team.
@@ -322,11 +324,12 @@ class NavigationTest {
         val host = FakeConnectionTransport()
         guest.linkTo(host)
         // The host device's own lobby is a different app instance; drive its side directly.
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
         composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         // The guest never picks a tier itself -- only the host does, and the guest is notified.
@@ -369,6 +372,7 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.TIMBER}").performClick()
@@ -385,11 +389,12 @@ class NavigationTest {
         val guest = FakeConnectionTransport()
         val host = FakeConnectionTransport()
         guest.linkTo(host)
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
         composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         // The host already chose before the guest even finishes picking its roster.
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.FOREST).encode())
         composeRule.waitForIdle()
@@ -405,11 +410,12 @@ class NavigationTest {
         val guest = FakeConnectionTransport()
         val host = FakeConnectionTransport()
         guest.linkTo(host)
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
         composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
@@ -490,6 +496,7 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").assertExists()
         composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
@@ -703,6 +710,7 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()

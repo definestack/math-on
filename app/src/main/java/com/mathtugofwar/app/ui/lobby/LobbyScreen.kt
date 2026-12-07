@@ -31,6 +31,8 @@ import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
+import com.mathtugofwar.app.net.OutgoingConnectionGate
+import com.mathtugofwar.app.net.OutgoingConnectionState
 import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -78,6 +80,12 @@ private const val START_FAILED_MESSAGE =
  * [ConnectionTransport.connectionStatus] reports [ConnectionStatus.CONNECTED] after a role has
  * been chosen.
  *
+ * Both directions of pairing now go through an explicit two-step confirmation showing Nearby's
+ * `authenticationDigits` -- a code tied to the specific handshake, identical on both sides, so a
+ * stranger or a spoofed name shows a mismatched code: the host's existing "Connection request"
+ * dialog ([IncomingConnectionGate]) and a mirrored one for the device tapping a discovered row
+ * ([OutgoingConnectionGate]). Neither side completes a connection on a single tap any more.
+ *
  * [onPlayComputer] is "Play vs Computer": unlike Host/Join, it never touches [transport] or
  * [requestPermissions] at all -- solo mode needs no pairing, so there is nothing to start here.
  *
@@ -109,6 +117,13 @@ fun LobbyScreen(
         currentGate?.state?.collect { pendingState = it }
     }
 
+    // The discoverer side's mirror of `gate`/`pendingState`: unlike the host's gate, it needs no
+    // lazy construction (there's no startHosting-style role commitment to guard), so one is kept
+    // for the whole screen instance and reset, like everything else, in endAttempt.
+    val outgoingGate = remember(transport) { OutgoingConnectionGate(transport) }
+    var outgoingPendingState by remember { mutableStateOf<OutgoingConnectionState>(OutgoingConnectionState.Idle) }
+    LaunchedEffect(outgoingGate) { outgoingGate.state.collect { outgoingPendingState = it } }
+
     val connectionStatus by produceState(initialValue = ConnectionStatus.DISCONNECTED, transport) {
         transport.connectionStatus().collect { value = it }
     }
@@ -127,6 +142,7 @@ fun LobbyScreen(
         attempt++
         isHost = null
         gate = null
+        outgoingPendingState = OutgoingConnectionState.Idle
         discoveredEndpoints.clear()
         errorMessage = message
         transport.disconnect()
@@ -220,7 +236,7 @@ fun LobbyScreen(
             if (isHost == false) {
                 discoveredEndpoints.forEach { (endpointId, endpointName) ->
                     PlankButton(
-                        onClick = { transport.acceptConnection(endpointId) },
+                        onClick = { outgoingGate.request(endpointId, endpointName) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(endpointName)
@@ -236,9 +252,34 @@ fun LobbyScreen(
         AlertDialog(
             onDismissRequest = { currentGate.reject() },
             title = { Text("Connection request") },
-            text = { Text(pending.endpointName) },
+            text = { AuthenticationCodeDialogText(pending.endpointName, pending.authenticationDigits) },
             confirmButton = { TextButton(onClick = { currentGate.accept() }) { Text("Connect") } },
             dismissButton = { TextButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
         )
+    }
+
+    val outgoingPending = outgoingPendingState as? OutgoingConnectionState.Pending
+    if (outgoingPending != null) {
+        AlertDialog(
+            onDismissRequest = { outgoingGate.reject() },
+            title = { Text("Connection request") },
+            text = { AuthenticationCodeDialogText(outgoingPending.endpointName, outgoingPending.authenticationDigits) },
+            confirmButton = { TextButton(onClick = { outgoingGate.confirm() }) { Text("Connect") } },
+            dismissButton = { TextButton(onClick = { outgoingGate.reject() }) { Text("Cancel") } },
+        )
+    }
+}
+
+/**
+ * Shared body for both the host's and the discoverer's connection-request dialogs: the friend's
+ * name on its own line (kept as its own [Text] node, rather than folded into one string, so a
+ * test can assert on it exactly) plus the authentication code to confirm against their screen.
+ */
+@Composable
+private fun AuthenticationCodeDialogText(endpointName: String, authenticationDigits: String) {
+    Column {
+        Text(endpointName)
+        Text("Code: $authenticationDigits")
+        Text("Make sure it matches your friend's screen.")
     }
 }

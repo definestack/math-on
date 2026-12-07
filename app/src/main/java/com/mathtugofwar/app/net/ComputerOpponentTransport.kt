@@ -93,9 +93,10 @@ class ComputerOpponentTransport(
     override fun connectionStatus(): Flow<ConnectionStatus> = status
 
     // Never actually called: solo mode skips pairing/discovery entirely (see Navigation.kt).
-    override fun startHosting(onStartFailed: (reason: String) -> Unit, onIncomingRequest: (String, String) -> Unit) = Unit
+    override fun startHosting(onStartFailed: (reason: String) -> Unit, onIncomingRequest: (String, String, String) -> Unit) = Unit
     override fun startDiscovery(onStartFailed: (reason: String) -> Unit, onDeviceFound: (String, String) -> Unit) = Unit
-    override fun acceptConnection(endpointId: String) = Unit
+    override fun acceptConnection(endpointId: String, onConnectionPending: (String) -> Unit) = Unit
+    override fun confirmConnection(endpointId: String) = Unit
     override fun rejectConnection(endpointId: String) = Unit
 
     override fun disconnect() {
