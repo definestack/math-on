@@ -37,4 +37,14 @@ class DifficultyNoticeScreenTest {
         composeRule.onNodeWithText("Continue").performClick()
         assertEquals(true, continued)
     }
+
+    @Test
+    fun `the Home button calls onHome`() {
+        var homeCount = 0
+        composeRule.setContent {
+            DifficultyNoticeScreen(tier = null, onContinue = {}, onHome = { homeCount++ })
+        }
+        composeRule.onNodeWithTag("home-button").performClick()
+        assertEquals(1, homeCount)
+    }
 }

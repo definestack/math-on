@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,7 +71,7 @@ class LobbyScreenTest {
 
         hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
@@ -180,7 +181,7 @@ class LobbyScreenTest {
         var connectedAsHost: Boolean? = null
         composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
 
         // Not connected yet -- a code must be confirmed first.
         composeRule.onNodeWithText("Connect").assertExists()
@@ -202,7 +203,7 @@ class LobbyScreenTest {
         var connectedAsHost: Boolean? = null
         composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
 
         composeRule.onNodeWithText("Cancel").performClick()
         composeRule.waitForIdle()
@@ -251,7 +252,7 @@ class LobbyScreenTest {
         }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
@@ -293,5 +294,24 @@ class LobbyScreenTest {
         composeRule.onNodeWithText("Host Game").performClick()
 
         composeRule.onNodeWithText("Play vs Computer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Settings is visible and invokes its callback directly`() {
+        var tapped = false
+        composeRule.setContent {
+            LobbyScreen(transport = FakeConnectionTransport(), onConnected = {}, onOpenSettings = { tapped = true })
+        }
+        composeRule.onNodeWithText("Settings").performClick()
+        assertTrue(tapped)
+    }
+
+    @Test
+    fun `Settings stays enabled while a Host or Join attempt is in progress`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onOpenSettings = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Settings").assertIsEnabled()
     }
 }

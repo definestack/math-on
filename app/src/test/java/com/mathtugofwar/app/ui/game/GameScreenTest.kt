@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -154,6 +155,26 @@ class GameScreenTest {
         assertEquals(myTrioBefore, bounds("my-trio-${Animal.FOX}"))
         assertEquals(opponentTrioBefore, bounds("opponent-trio-${Animal.BUNNY}"))
         assertNotEquals(flagBefore.left, bounds("flag-marker").left)
+    }
+
+    @Test
+    fun `every critter in each trio sits within reach of the rope, not just the innermost one`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val myTrio = composeRule.onNodeWithTag("my-trio-${Animal.FOX}").fetchSemanticsNode().boundsInRoot
+        val opponentTrio = composeRule.onNodeWithTag("opponent-trio-${Animal.PENGUIN}").fetchSemanticsNode().boundsInRoot
+        val ropeScene = composeRule.onNodeWithTag("rope-scene").fetchSemanticsNode().boundsInRoot
+        // The rope's fixed grip anchors sit at 16%/84% of the rope scene's width (see
+        // ANCHOR_WIDTH_FRACTION). Each trio should straddle its own anchor -- not sit only to one
+        // side of it -- so every critter in it, not just the one nearest the center, reads as
+        // gripping the rope.
+        val leftAnchorX = ropeScene.left + ropeScene.width * 0.16f
+        val rightAnchorX = ropeScene.left + ropeScene.width * 0.84f
+        assertTrue(myTrio.left < leftAnchorX && myTrio.right > leftAnchorX)
+        assertTrue(opponentTrio.left < rightAnchorX && opponentTrio.right > rightAnchorX)
     }
 
     @Test

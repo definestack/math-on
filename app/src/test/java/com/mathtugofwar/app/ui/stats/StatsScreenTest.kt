@@ -3,11 +3,12 @@ package com.mathtugofwar.app.ui.stats
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.mathtugofwar.app.stats.MatchStats
 import com.mathtugofwar.app.stats.OpponentRecord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,14 +37,20 @@ class StatsScreenTest {
     }
 
     @Test
-    fun `tapping Back calls onBack`() {
+    fun `tapping the Home button calls onBack`() {
         var backCount = 0
         composeRule.setContent { StatsScreen(stats = MatchStats(), onBack = { backCount++ }) }
 
-        // The button sits below the fold in the test window's small default size, so it needs an
-        // explicit scroll into view before performClick() can dispatch a hit at its real bounds.
-        composeRule.onNodeWithText("Back").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
 
         assertEquals(1, backCount)
+    }
+
+    @Test
+    fun `content is vertically centered, not pinned to the top`() {
+        composeRule.setContent { StatsScreen(stats = MatchStats(), onBack = {}) }
+        val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
+        val headingTop = composeRule.onNodeWithText("Stats").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(headingTop > rootHeight / 8)
     }
 }

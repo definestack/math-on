@@ -52,10 +52,10 @@ class RosterPickScreenTest {
     }
 
     @Test
-    fun `Back to Menu calls onBack`() {
+    fun `the Home button calls onBack`() {
         var backCalled = false
         composeRule.setContent { RosterPickScreen(onPicked = {}, onBack = { backCalled = true }) }
-        composeRule.onNodeWithText("Back to Menu").performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
         assertTrue(backCalled)
     }
 }

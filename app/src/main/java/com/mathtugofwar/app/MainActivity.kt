@@ -10,10 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.mathtugofwar.app.domain.friendlyDeviceName
 import com.mathtugofwar.app.net.NearbyConnectionsTransport
 import com.mathtugofwar.app.net.nearbyRuntimePermissions
+import com.mathtugofwar.app.settings.SharedPreferencesUsernameStore
+import com.mathtugofwar.app.settings.effectiveDisplayName
 import com.mathtugofwar.app.sound.AndroidSoundEffects
 import com.mathtugofwar.app.stats.SharedPreferencesStatsStore
 import com.mathtugofwar.app.ui.theme.MathTugOfWarTheme
@@ -56,22 +61,32 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT),
         )
         // A fresh friendly name per launch (e.g. "Fox 42"): unlike Build.MODEL, it tells two
-        // identical phones apart in the pairing list and the host's confirmation dialog.
-        val displayName = friendlyDeviceName()
-        val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID, localEndpointName = displayName)
+        // identical phones apart in the pairing list and the host's confirmation dialog. Used only
+        // as a fallback until the player chooses their own username (see UsernameStore).
+        val fallbackDisplayName = friendlyDeviceName()
+        val usernameStore = SharedPreferencesUsernameStore(this)
+        val initialDisplayName = effectiveDisplayName(usernameStore.username.value, fallbackDisplayName)
+        val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID, localEndpointName = initialDisplayName)
         val soundEffects = AndroidSoundEffects(this)
         val statsStore = SharedPreferencesStatsStore(this)
         this.transport = transport
         this.soundEffects = soundEffects
         setContent {
+            // Keeps the real transport's advertised name in step with the player's chosen
+            // username, so a change in Settings takes effect on this device's *next* Host/Join
+            // attempt without needing to restart the app.
+            val username by usernameStore.username.collectAsState()
+            val displayName = effectiveDisplayName(username, fallbackDisplayName)
+            LaunchedEffect(displayName) { transport.updateLocalEndpointName(displayName) }
             MathTugOfWarTheme {
                 Surface {
                     MathTugOfWarApp(
                         transport = transport,
                         soundEffects = soundEffects,
                         statsStore = statsStore,
+                        usernameStore = usernameStore,
                         onQuit = ::finish,
-                        localDisplayName = displayName,
+                        localDisplayName = fallbackDisplayName,
                         requestPermissions = ::requestNearbyPermissions,
                     )
                 }

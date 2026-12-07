@@ -22,10 +22,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.HomeButton
 
 /** Neutral neckerchief color for the waiting animation, before any team color is assigned. */
 private val WAITING_CRITTER_COLOR = Color.Gray
@@ -34,10 +36,11 @@ private val WAITING_CRITTER_SIZE = 72.dp
 
 /**
  * Shown after this player has picked their difficulty but before the match starts, while the
- * other player is still picking. Neither side can pull until both are ready.
+ * other player is still picking. Neither side can pull until both are ready. [onHome] is this
+ * screen's Home button, returning to the Lobby.
  */
 @Composable
-fun WaitingForOpponentScreen() {
+fun WaitingForOpponentScreen(onHome: () -> Unit = {}) {
     Box(modifier = Modifier.fillMaxSize()) {
         ForestBackground(modifier = Modifier.fillMaxSize())
         Column(
@@ -51,6 +54,13 @@ fun WaitingForOpponentScreen() {
             BouncingWaitCritter()
             Text("Waiting for opponent…", style = MaterialTheme.typography.headlineSmall)
         }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }
 

@@ -51,9 +51,20 @@ class NearbyConnectionsTransport(
     private val serviceId: String,
     // The name this device advertises/requests connections under, i.e. what the other player sees
     // in their device list and connection dialog. Callers should pass a per-launch friendly name
-    // (see friendlyDeviceName); the phone model alone can't tell two identical phones apart.
-    private val localEndpointName: String,
+    // (see friendlyDeviceName) or the player's own chosen username; the phone model alone can't
+    // tell two identical phones apart. A `var`, not a `val`: see updateLocalEndpointName.
+    private var localEndpointName: String,
 ) : ConnectionTransport {
+
+    /**
+     * Changes the name this device advertises/requests connections under from now on (e.g. once
+     * the player sets their own username in Settings). Takes effect on the next
+     * [startHosting]/[startDiscovery]/[acceptConnection] call -- it does not rename an endpoint
+     * already being advertised under the old name.
+     */
+    fun updateLocalEndpointName(name: String) {
+        localEndpointName = name
+    }
 
     private val connectionsClient: ConnectionsClient = Nearby.getConnectionsClient(context)
 

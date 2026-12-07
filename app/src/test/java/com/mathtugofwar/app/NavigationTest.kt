@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
@@ -18,6 +19,7 @@ import com.mathtugofwar.app.net.FakeConnectionTransport
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.settings.InMemoryUsernameStore
 import com.mathtugofwar.app.stats.InMemoryStatsStore
 import com.mathtugofwar.app.stats.OpponentKind
 import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
@@ -328,7 +330,7 @@ class NavigationTest {
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
@@ -393,7 +395,7 @@ class NavigationTest {
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         // The host already chose before the guest even finishes picking its roster.
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.FOREST).encode())
@@ -414,7 +416,7 @@ class NavigationTest {
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
@@ -693,15 +695,25 @@ class NavigationTest {
     }
 
     @Test
-    fun `the Lobby's Stats button reaches the Stats screen and Back returns`() {
+    fun `the Lobby's Stats button reaches the Stats screen and its Home button returns`() {
         composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
 
         composeRule.onNodeWithText("Stats").performScrollTo().performClick()
-        // The Stats screen's Back button sits below the fold in the test window's small default
-        // size, so it needs an explicit scroll into view before performClick() can hit it.
-        composeRule.onNodeWithText("Back").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
 
         composeRule.onNodeWithText("Host Game").assertExists()
+    }
+
+    @Test
+    fun `the Lobby's Settings button reaches Settings, and saving a username shows it in the Lobby`() {
+        val usernameStore = InMemoryUsernameStore()
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), usernameStore = usernameStore) }
+
+        composeRule.onNodeWithText("Settings").performScrollTo().performClick()
+        composeRule.onNodeWithTag("username-input").performTextReplacement("Captain Fox")
+        composeRule.onNodeWithText("Save").performClick()
+
+        composeRule.onNodeWithText("You are: Captain Fox").assertExists()
     }
 
     /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */

@@ -89,8 +89,9 @@ private const val START_FAILED_MESSAGE =
  * [onPlayComputer] is "Play vs Computer": unlike Host/Join, it never touches [transport] or
  * [requestPermissions] at all -- solo mode needs no pairing, so there is nothing to start here.
  *
- * [onViewStats] opens the Stats screen. Unlike Host/Join/Play vs Computer, it is always enabled,
- * even mid-attempt -- looking at past results shouldn't require backing out of a pairing attempt.
+ * [onViewStats] opens the Stats screen, and [onOpenSettings] opens the Settings screen (to set the
+ * player's own username). Like [onViewStats], [onOpenSettings] is always enabled, even
+ * mid-attempt -- the player can change their name without backing out of a pairing attempt.
  */
 @Composable
 fun LobbyScreen(
@@ -99,6 +100,7 @@ fun LobbyScreen(
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
     onPlayComputer: () -> Unit = {},
     onViewStats: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onConnected: (isHost: Boolean) -> Unit,
 ) {
     var isHost by remember { mutableStateOf<Boolean?>(null) }
@@ -216,6 +218,12 @@ fun LobbyScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Stats")
+            }
+            PlankButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Settings")
             }
 
             if (isHost != null) {

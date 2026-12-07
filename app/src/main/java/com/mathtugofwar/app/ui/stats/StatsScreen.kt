@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -21,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.stats.MatchStats
 import com.mathtugofwar.app.stats.OpponentRecord
 import com.mathtugofwar.app.ui.theme.ForestBackground
-import com.mathtugofwar.app.ui.theme.PlankButton
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.PlankPanel
 
 /** Shows locally tracked Win/Loss/Aborted counts, split by opponent kind. Reachable from the Lobby. */
@@ -35,15 +36,21 @@ fun StatsScreen(stats: MatchStats, onBack: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            // Centered like every other menu-style screen (Lobby, Result, RosterPick, etc.) --
+            // this previously pinned its content to the top, the one outlier in the family.
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             Text("Stats", style = MaterialTheme.typography.headlineSmall)
             StatsSection(title = "vs Friends", record = stats.vsHuman, tag = "stats-vs-human")
             StatsSection(title = "vs Computer", record = stats.vsComputer, tag = "stats-vs-computer")
-            PlankButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                Text("Back")
-            }
         }
+        HomeButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }
 
