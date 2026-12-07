@@ -295,8 +295,12 @@ class NavigationTest {
         composeRule.onNode(hasText("device-", substring = true)).performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithText("Confirm").performClick()
-        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
+        // The guest never picks a tier itself -- only the host does, and the guest is notified.
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").assertDoesNotExist()
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.SPROUT.displayName}").assertExists()
+        composeRule.onNodeWithText("Continue").performClick()
         // Start handshake: the guest announces it is ready, then waits for the host's go-ahead.
         host.awaitMessage { it == GameMessage.ReadyToStart(Side.GUEST) }
         composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
@@ -319,6 +323,84 @@ class NavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("equation-text").assertExists()
         composeRule.onNodeWithText("Rematch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the host sends its difficulty choice to the guest`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        composeRule.onNodeWithText("Host Game").performClick()
+        host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
+        composeRule.onNodeWithText("Connect").performClick()
+        guest.acceptConnection("host-endpoint")
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.TIMBER}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+
+        assertEquals(
+            GameMessage.DifficultyPick(Side.HOST, DifficultyTier.TIMBER),
+            guest.awaitMessage { it is GameMessage.DifficultyPick },
+        )
+    }
+
+    @Test
+    fun `a guest who reaches the difficulty notice after the host already chose sees it immediately`() {
+        val guest = FakeConnectionTransport()
+        val host = FakeConnectionTransport()
+        guest.linkTo(host)
+        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        composeRule.setContent { MathTugOfWarApp(transport = guest) }
+
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        // The host already chose before the guest even finishes picking its roster.
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.FOREST).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.FOREST.displayName}").assertExists()
+    }
+
+    @Test
+    fun `Choose New Team does not leak the previous match's tier to the guest's notice screen`() {
+        val guest = FakeConnectionTransport()
+        val host = FakeConnectionTransport()
+        guest.linkTo(host)
+        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        composeRule.setContent { MathTugOfWarApp(transport = guest) }
+
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Continue").performClick()
+        host.send(GameMessage.ReadyToStart(Side.HOST).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("equation-text").assertExists()
+
+        // The host ends the match and starts a new-team flow; the guest follows.
+        host.send(GameMessage.MatchStateUpdate(pullCount = WIN_THRESHOLD, winner = Side.HOST).encode())
+        composeRule.waitForIdle()
+        host.send(GameMessage.NewTeamRequest.encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        // Must not still show Sprout from the previous match before the host re-picks.
+        composeRule.onNodeWithText("Waiting for your friend to choose a difficulty…").assertExists()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.SPROUT.displayName}").assertDoesNotExist()
+
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.TIMBER).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.TIMBER.displayName}").assertExists()
     }
 
     @Test
