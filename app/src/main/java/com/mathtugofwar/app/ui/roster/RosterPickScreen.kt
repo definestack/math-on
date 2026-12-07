@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.WoodCard
 
@@ -62,8 +63,8 @@ private val CRITTER_BACKDROP = Color(0xFFD9D2C4)
  *
  * Selection is single-choice: tapping a card selects only that one, deselecting any previous
  * pick. "Confirm" is disabled until a pick is made, and calls [onPicked] with the selected
- * [Animal] when tapped. [onBack] is called from the "Back to Menu" action, returning to the main
- * menu -- there is otherwise no way back from this screen.
+ * [Animal] when tapped. [onBack] is called from the Home button, returning to the main menu --
+ * there is otherwise no way back from this screen.
  */
 @Composable
 fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
@@ -80,10 +81,6 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PlankButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                Text("Back to Menu")
-            }
-
             Text("Choose your animal", style = MaterialTheme.typography.headlineSmall)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,5 +129,12 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                 Text("Confirm")
             }
         }
+        HomeButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }

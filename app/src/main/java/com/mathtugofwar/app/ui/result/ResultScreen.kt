@@ -33,6 +33,7 @@ import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.EyeStyle
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.PlankButton
 
 /** Neckerchief color for the celebrating/consoling trio shown on the result screen. */
@@ -44,6 +45,9 @@ private val CRITTER_SIZE = 72.dp
  * Shown after a match ends. [didWin] decides which of two fixed copy decks, button labels, and
  * celebration details (confetti, trophy, star-eyed critters) are shown; [teamName] and [animal]
  * fill in the banner/subtext templates.
+ *
+ * [onHome] is this screen's Home button (there was previously no way back to the Lobby from here
+ * except "Play Again"/"Choose New Team", both of which stay inside a match flow).
  */
 @Composable
 fun ResultScreen(
@@ -52,6 +56,7 @@ fun ResultScreen(
     animal: Animal,
     onPlayAgain: () -> Unit,
     onChooseNewTeam: () -> Unit,
+    onHome: () -> Unit = {},
 ) {
     val species = animal.name.lowercase().replaceFirstChar { it.uppercaseChar() }
 
@@ -105,6 +110,13 @@ fun ResultScreen(
                 Text("Choose New Team")
             }
         }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }
 

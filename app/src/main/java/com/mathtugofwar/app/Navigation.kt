@@ -27,6 +27,9 @@ import com.mathtugofwar.app.net.GameEngine
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.settings.InMemoryUsernameStore
+import com.mathtugofwar.app.settings.UsernameStore
+import com.mathtugofwar.app.settings.effectiveDisplayName
 import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.stats.InMemoryStatsStore
@@ -40,6 +43,7 @@ import com.mathtugofwar.app.ui.game.GameScreen
 import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
+import com.mathtugofwar.app.ui.settings.SettingsScreen
 import com.mathtugofwar.app.ui.splash.SplashScreen
 import com.mathtugofwar.app.ui.stats.StatsScreen
 import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
@@ -68,6 +72,7 @@ private sealed interface Screen {
     data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Result(val myAnimal: Animal, val myTier: DifficultyTier, val didWin: Boolean) : Screen
     data object Stats : Screen
+    data object Settings : Screen
 }
 
 /**
@@ -133,19 +138,26 @@ private sealed interface Screen {
  * [StatsStore.reconcileDanglingMatch]). The Lobby's "Stats" button opens [Screen.Stats] to show
  * the running totals, split by opponent kind (human vs. computer, see [currentOpponentKind]).
  *
- * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining, and
- * [localDisplayName] (the name [transport] advertises under) is shown there too.
+ * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining.
+ * [localDisplayName] is the per-launch random fallback name (the name [transport] advertises
+ * under when nothing else has been chosen); the player's own chosen username, from
+ * [usernameStore], takes over wherever that name is shown once set (the Lobby's "You are: ..."
+ * line, and -- for the real transport -- what the other phone sees in pairing). The Lobby's
+ * "Settings" entry opens [Screen.Settings] to set or change it.
  */
 @Composable
 fun MathTugOfWarApp(
     transport: ConnectionTransport,
     soundEffects: SoundEffects = NoOpSoundEffects,
     statsStore: StatsStore = InMemoryStatsStore(),
+    usernameStore: UsernameStore = InMemoryUsernameStore(),
     onQuit: () -> Unit = {},
     localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
 ) {
     val appScope = rememberCoroutineScope()
+    val chosenUsername by usernameStore.username.collectAsState()
+    val displayName = localDisplayName?.let { effectiveDisplayName(chosenUsername, it) } ?: chosenUsername
     // Swappable so "Play vs Computer" can switch the session onto a ComputerOpponentTransport
     // without restarting the app; defaults to the real transport passed in for two-player mode.
     var activeTransport by remember { mutableStateOf(transport) }
@@ -337,7 +349,7 @@ fun MathTugOfWarApp(
 
             Screen.Lobby -> LobbyScreen(
                 transport = activeTransport,
-                localDisplayName = localDisplayName,
+                localDisplayName = displayName,
                 requestPermissions = requestPermissions,
                 onConnected = { isHost ->
                     mySide = if (isHost) Side.HOST else Side.GUEST
@@ -352,6 +364,7 @@ fun MathTugOfWarApp(
                     screen = Screen.RosterPick
                 },
                 onViewStats = { screen = Screen.Stats },
+                onOpenSettings = { screen = Screen.Settings },
             )
 
             Screen.RosterPick -> RosterPickScreen(
@@ -374,6 +387,7 @@ fun MathTugOfWarApp(
                     router.send(GameMessage.DifficultyPick(Side.HOST, tier))
                     onLocalDifficultyPicked(current.myAnimal, tier)
                 },
+                onHome = ::backToLobby,
             )
 
             is Screen.GuestDifficultyNotice -> {
@@ -383,10 +397,11 @@ fun MathTugOfWarApp(
                     onContinue = {
                         hostTier?.let { tier -> onLocalDifficultyPicked(current.myAnimal, tier) }
                     },
+                    onHome = ::backToLobby,
                 )
             }
 
-            is Screen.WaitingForOpponent -> WaitingForOpponentScreen()
+            is Screen.WaitingForOpponent -> WaitingForOpponentScreen(onHome = ::backToLobby)
 
             // startMatch always sets activeMatch before switching to Screen.Game. Keying on the
             // match gives every match a fresh GameScreen (fresh equation, fresh "match ended"
@@ -423,12 +438,22 @@ fun MathTugOfWarApp(
                     goToNewTeam()
                     router.send(GameMessage.NewTeamRequest)
                 },
+                onHome = ::backToLobby,
             )
 
             Screen.Stats -> {
                 val stats by statsStore.stats.collectAsState()
                 StatsScreen(stats = stats, onBack = { screen = Screen.Lobby })
             }
+
+            Screen.Settings -> SettingsScreen(
+                currentUsername = displayName.orEmpty(),
+                onSave = { name ->
+                    usernameStore.setUsername(name)
+                    screen = Screen.Lobby
+                },
+                onHome = { screen = Screen.Lobby },
+            )
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -23,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 
@@ -140,6 +142,45 @@ fun PlankButton(
             .border(2.dp, PoleColor.copy(alpha = alpha), RoundedCornerShape(8.dp)),
         content = content,
     )
+}
+
+/**
+ * A small hand-drawn house glyph, matching this app's Canvas-only icon style (no Material icon
+ * font is used anywhere else in the app).
+ */
+@Composable
+fun HouseGlyph(modifier: Modifier = Modifier, roofColor: Color = PlankText, doorColor: Color = PlankDark) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val roof = Path().apply {
+            moveTo(size.width * 0.5f, 0f)
+            lineTo(size.width, size.height * 0.48f)
+            lineTo(size.width * 0.82f, size.height * 0.48f)
+            lineTo(size.width * 0.82f, size.height)
+            lineTo(size.width * 0.18f, size.height)
+            lineTo(size.width * 0.18f, size.height * 0.48f)
+            lineTo(0f, size.height * 0.48f)
+            close()
+        }
+        drawPath(path = roof, color = roofColor)
+        drawRect(
+            color = doorColor,
+            topLeft = Offset(size.width * 0.4f, size.height * 0.58f),
+            size = Size(size.width * 0.2f, size.height * 0.42f),
+        )
+    }
+}
+
+/**
+ * A square icon-only button showing [HouseGlyph] -- the consistent "return to Lobby" affordance
+ * every screen gets (see issue: every screen needs a home button, shown as an icon rather than
+ * text). Callers supply their own [Modifier.testTag][androidx.compose.ui.platform.testTag] and
+ * placement, matching how [PlankButton]/[WoodCard] are used elsewhere in this file.
+ */
+@Composable
+fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PlankButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+        HouseGlyph()
+    }
 }
 
 /** A selectable wood card matching ".mini-roster" in screen-style.html. */

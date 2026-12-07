@@ -57,6 +57,7 @@ import com.mathtugofwar.app.ui.input.AnswerInputBuffer
 import com.mathtugofwar.app.ui.theme.FlagColor
 import com.mathtugofwar.app.ui.theme.ForestBackground
 import com.mathtugofwar.app.ui.theme.GuestTeamColor
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.HostTeamColor
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.PlankDark
@@ -68,6 +69,9 @@ import com.mathtugofwar.app.ui.theme.RopeColor
 
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
+
+/** A [CritterTrio]'s total width: three critters plus the two 2.dp gaps [CritterTrio] spaces them by. */
+private val TRIO_WIDTH = CRITTER_SIZE * 3 + 2.dp * 2
 
 /** How long each number of the pre-match countdown stays up. */
 internal const val COUNTDOWN_STEP_MS = 1000L
@@ -184,12 +188,13 @@ fun GameScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PlankButton(
+                // A house glyph, not the word "Quit": every screen's home/back affordance reads as
+                // the same icon (see HomeButton), though this one keeps its own match-specific
+                // semantics -- confirm, then record Aborted -- rather than navigating home directly.
+                HomeButton(
                     onClick = { showQuitConfirm = true },
                     modifier = Modifier.testTag("quit-button"),
-                ) {
-                    Text("Quit", fontSize = 14.sp)
-                }
+                )
             }
             RopeScene(
                 pullTowardMe = pullTowardMe,
@@ -199,7 +204,8 @@ fun GameScreen(
                 opponentTeamColor = teamColorFor(mySide.opponent()),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .testTag("rope-scene"),
             )
             PlankPanel {
                 Text(
@@ -293,9 +299,12 @@ private const val SAG_HEIGHT_FRACTION = 0.25f
  * Two critter trios gripping a rope that sags between them, with a hand-drawn flag riding the
  * rope's curve.
  *
- * Both trios stay planted at their own side. Only the flag/knot moves: its position along the
- * rope's curve is driven by [pullTowardMe], sliding toward this player's side (left) as it grows
- * toward +[WIN_THRESHOLD], and toward the opponent's side (right) toward -[WIN_THRESHOLD].
+ * Both trios stay planted at their own side, each one centered on its side's fixed rope anchor
+ * (rather than flush against the scene's actual edge) so the rope passes behind the full width of
+ * the trio -- every critter reads as gripping the rope, not just the one nearest the center. Only
+ * the flag/knot moves: its position along the rope's curve is driven by [pullTowardMe], sliding
+ * toward this player's side (left) as it grows toward +[WIN_THRESHOLD], and toward the opponent's
+ * side (right) toward -[WIN_THRESHOLD].
  */
 @Composable
 private fun RopeScene(
@@ -355,6 +364,7 @@ private fun RopeScene(
                 mirrored = false,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    .offset(x = (leftAnchor.x - TRIO_WIDTH.value / 2f).dp)
                     .testTag("my-trio-$myAnimal"),
             )
             CritterTrio(
@@ -362,7 +372,8 @@ private fun RopeScene(
                 teamColor = opponentTeamColor,
                 mirrored = true,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomStart)
+                    .offset(x = (rightAnchor.x - TRIO_WIDTH.value / 2f).dp)
                     .testTag("opponent-trio-$opponentAnimal"),
             )
             FlagMarker(

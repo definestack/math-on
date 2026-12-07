@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.DifficultyTier
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
 
@@ -27,9 +28,10 @@ import com.mathtugofwar.app.ui.theme.PlankButton
  * While [tier] is `null` (the host hasn't picked yet, or this screen was reached before the
  * host's [com.mathtugofwar.app.net.GameMessage.DifficultyPick] arrived), shows a short waiting
  * message. Once it arrives, shows the chosen tier and a "Continue" button that calls [onContinue].
+ * [onHome] is this screen's Home button, returning to the Lobby.
  */
 @Composable
-fun DifficultyNoticeScreen(tier: DifficultyTier?, onContinue: () -> Unit) {
+fun DifficultyNoticeScreen(tier: DifficultyTier?, onContinue: () -> Unit, onHome: () -> Unit = {}) {
     Box(modifier = Modifier.fillMaxSize()) {
         JungleBackground(modifier = Modifier.fillMaxSize())
         Column(
@@ -56,5 +58,12 @@ fun DifficultyNoticeScreen(tier: DifficultyTier?, onContinue: () -> Unit) {
                 }
             }
         }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }

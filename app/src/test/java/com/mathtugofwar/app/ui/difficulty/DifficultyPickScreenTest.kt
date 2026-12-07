@@ -55,4 +55,12 @@ class DifficultyPickScreenTest {
         val headingTop = composeRule.onNodeWithText("Choose your difficulty").fetchSemanticsNode().boundsInRoot.top
         assertTrue(headingTop > rootHeight / 8)
     }
+
+    @Test
+    fun `the Home button calls onHome`() {
+        var homeCount = 0
+        composeRule.setContent { DifficultyPickScreen(onPicked = {}, onHome = { homeCount++ }) }
+        composeRule.onNodeWithTag("home-button").performClick()
+        assertEquals(1, homeCount)
+    }
 }

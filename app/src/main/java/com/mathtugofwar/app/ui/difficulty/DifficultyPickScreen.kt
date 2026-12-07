@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.DifficultyTier
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.WoodCard
@@ -36,10 +37,10 @@ private val TIER_ROW_HEIGHT = 64.dp
  *
  * Selection is single-choice: tapping a card selects only that one, deselecting any previous
  * pick. "Confirm" is disabled until a pick is made, and calls [onPicked] with the selected
- * [DifficultyTier] when tapped.
+ * [DifficultyTier] when tapped. [onHome] is this screen's Home button, returning to the Lobby.
  */
 @Composable
-fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit) {
+fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit, onHome: () -> Unit = {}) {
     var selected by remember { mutableStateOf<DifficultyTier?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -86,5 +87,12 @@ fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit) {
                 Text("Confirm")
             }
         }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }
