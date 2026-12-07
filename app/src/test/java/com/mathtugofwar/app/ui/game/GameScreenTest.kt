@@ -1,6 +1,8 @@
 package com.mathtugofwar.app.ui.game
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -152,6 +154,37 @@ class GameScreenTest {
         assertEquals(myTrioBefore, bounds("my-trio-${Animal.FOX}"))
         assertEquals(opponentTrioBefore, bounds("opponent-trio-${Animal.BUNNY}"))
         assertNotEquals(flagBefore.left, bounds("flag-marker").left)
+    }
+
+    @Test
+    fun `a 3-2-1 countdown blocks the keypad, then clears and enables it`() {
+        composeRule.mainClock.autoAdvance = false
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+
+        composeRule.onNodeWithTag("countdown-overlay").assertExists()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("3")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("2")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("1")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        // Nothing tapped during the countdown reached the engine.
+        assertEquals(0, engine.matchState.value.pullCount)
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */

@@ -31,6 +31,7 @@ import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.difficulty.DifficultyNoticeScreen
 import com.mathtugofwar.app.ui.difficulty.DifficultyPickScreen
+import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
 import com.mathtugofwar.app.ui.game.GameScreen
 import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
@@ -298,7 +299,10 @@ fun MathTugOfWarApp(
                     screen = Screen.RosterPick
                 },
                 onPlayComputer = {
-                    activeTransport = ComputerOpponentTransport(scope = appScope)
+                    // Grace matches GameScreen's on-screen 3-2-1 countdown, so the computer's own
+                    // real-timer ramp doesn't score a free pull while the human's keypad is still
+                    // disabled waiting out that countdown.
+                    activeTransport = ComputerOpponentTransport(scope = appScope, startupGraceMs = 3 * COUNTDOWN_STEP_MS)
                     mySide = Side.HOST
                     screen = Screen.RosterPick
                 },

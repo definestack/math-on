@@ -2,6 +2,7 @@ package com.mathtugofwar.app
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +17,7 @@ import com.mathtugofwar.app.net.FakeConnectionTransport
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -144,6 +146,35 @@ class NavigationTest {
         composeRule.onNodeWithText("Play Again").assertDoesNotExist()
         // ...and the guest is pulled along into the rematch too.
         guest.awaitMessage { it == GameMessage.RematchRequest }
+    }
+
+    @Test
+    fun `a fresh countdown blocks the keypad on every rematch, not just the first match`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        reachGameScreenAsHost(host, guest)
+        winMatchByAnsweringOnKeypad()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("Play Again").performClick()
+        // Recomposition itself is gated behind the (now manual) frame clock in this test
+        // environment, so the screen = Screen.Game(...) state change from the click above needs
+        // one explicit frame tick before it's reflected in the semantics tree.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("countdown-overlay").assertExists()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(3 * COUNTDOWN_STEP_MS + 200)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        answerCurrentEquationCorrectly()
+        composeRule.onNodeWithTag("equation-text").assertExists()
     }
 
     @Test
