@@ -29,6 +29,10 @@ import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
 import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
+import com.mathtugofwar.app.stats.InMemoryStatsStore
+import com.mathtugofwar.app.stats.MatchOutcome
+import com.mathtugofwar.app.stats.OpponentKind
+import com.mathtugofwar.app.stats.StatsStore
 import com.mathtugofwar.app.ui.difficulty.DifficultyNoticeScreen
 import com.mathtugofwar.app.ui.difficulty.DifficultyPickScreen
 import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
@@ -37,6 +41,7 @@ import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
 import com.mathtugofwar.app.ui.splash.SplashScreen
+import com.mathtugofwar.app.ui.stats.StatsScreen
 import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,6 +67,7 @@ private sealed interface Screen {
     data class WaitingForOpponent(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Result(val myAnimal: Animal, val myTier: DifficultyTier, val didWin: Boolean) : Screen
+    data object Stats : Screen
 }
 
 /**
@@ -118,6 +124,15 @@ private sealed interface Screen {
  * running match is torn down and a modal "Connection lost" dialog offers "Back to Lobby" (hang up
  * cleanly and pair again) or "Quit" ([onQuit]). Nothing is left running on a frozen screen.
  *
+ * Match outcomes are tracked locally via [statsStore] (see
+ * [com.mathtugofwar.app.stats.StatsStore]): a clean win/loss is recorded when a match's
+ * [GameScreen.onMatchEnded] fires; quitting mid-match (GameScreen's Quit button, via [quitMatch])
+ * or losing the connection mid-match records it as Aborted instead. A "match in progress" marker
+ * (set in [startMatch], cleared on any of those outcomes) also lets a match cut short by the
+ * process dying outright get counted as Aborted retroactively, the next time the app starts (see
+ * [StatsStore.reconcileDanglingMatch]). The Lobby's "Stats" button opens [Screen.Stats] to show
+ * the running totals, split by opponent kind (human vs. computer, see [currentOpponentKind]).
+ *
  * [requestPermissions] is handed to [LobbyScreen], which runs it before hosting or joining, and
  * [localDisplayName] (the name [transport] advertises under) is shown there too.
  */
@@ -125,6 +140,7 @@ private sealed interface Screen {
 fun MathTugOfWarApp(
     transport: ConnectionTransport,
     soundEffects: SoundEffects = NoOpSoundEffects,
+    statsStore: StatsStore = InMemoryStatsStore(),
     onQuit: () -> Unit = {},
     localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
@@ -145,6 +161,10 @@ fun MathTugOfWarApp(
     // Host only: the guest has picked its difficulty for the upcoming match (start handshake).
     var guestReady by remember { mutableStateOf(false) }
 
+    /** Which opponent kind the current match (or the one about to start) is against -- see [StatsStore]. */
+    fun currentOpponentKind(): OpponentKind =
+        if (activeTransport is ComputerOpponentTransport) OpponentKind.COMPUTER else OpponentKind.HUMAN
+
     // A match's engine lives from the moment its game starts until the next match starts (or the
     // players go back to pick a new team). Messages that trail in after the win, while this device
     // is on the result screen, land on the finished engine as harmless no-ops.
@@ -155,6 +175,7 @@ fun MathTugOfWarApp(
         // previous match's hard pace.
         (activeTransport as? ComputerOpponentTransport)?.resetRamp()
         activeMatch = ActiveMatch.start(router.openMatchInbox(), isHost = mySide == Side.HOST, parent = appScope)
+        statsStore.markMatchInProgress(currentOpponentKind())
         screen = Screen.Game(myAnimal, myTier)
     }
 
@@ -225,6 +246,13 @@ fun MathTugOfWarApp(
 
     /** The link dropped past the lobby: stop the match dead and ask the player what to do. */
     fun onConnectionLost() {
+        // Only a drop with a match actually running counts as a mid-match Aborted -- a drop while
+        // still picking (roster/difficulty/waiting) never started a match, so there is nothing to
+        // abort.
+        if (activeMatch != null) {
+            statsStore.recordOutcome(currentOpponentKind(), MatchOutcome.ABORTED)
+            statsStore.clearMatchInProgress()
+        }
         activeMatch?.cancel()
         activeMatch = null
         guestReady = false
@@ -242,6 +270,17 @@ fun MathTugOfWarApp(
         screen = Screen.Lobby
         // Also clears the transport's hosting/discovery role, so this player may pick either one.
         activeTransport.disconnect()
+        // Reset off a computer session back to the real transport, so the Lobby can Host/Join
+        // again -- without this, nothing ever returns Play vs Computer to two-player mode.
+        activeTransport = transport
+    }
+
+    /** The player deliberately ended a match early (GameScreen's Quit): counts as Aborted, not a Win/Loss. */
+    fun quitMatch() {
+        val opponentKind = currentOpponentKind()
+        statsStore.recordOutcome(opponentKind, MatchOutcome.ABORTED)
+        statsStore.clearMatchInProgress()
+        backToLobby()
     }
 
     // Only a drop of an *established* link counts. DISCONNECTED is also the starting state (and
@@ -270,6 +309,12 @@ fun MathTugOfWarApp(
             onRematchRequest = ::onRemoteRematchRequest,
             onNewTeamRequest = ::onRemoteNewTeamRequest,
         )
+    }
+
+    // Runs once, early: if a previous process died mid-match without ever clearing the marker
+    // startMatch set, this retroactively counts it as Aborted (see StatsStore.reconcileDanglingMatch).
+    LaunchedEffect(Unit) {
+        statsStore.reconcileDanglingMatch()
     }
 
     // Driven by the frame clock (not kotlinx.coroutines.delay): Compose's test tooling only
@@ -306,6 +351,7 @@ fun MathTugOfWarApp(
                     mySide = Side.HOST
                     screen = Screen.RosterPick
                 },
+                onViewStats = { screen = Screen.Stats },
             )
 
             Screen.RosterPick -> RosterPickScreen(
@@ -357,9 +403,13 @@ fun MathTugOfWarApp(
                         opponentAnimal = opponentAnimal ?: current.myAnimal,
                         myTier = current.myTier,
                         onMatchEnded = { winner ->
+                            val outcome = if (winner == mySide) MatchOutcome.WIN else MatchOutcome.LOSS
+                            statsStore.recordOutcome(currentOpponentKind(), outcome)
+                            statsStore.clearMatchInProgress()
                             screen = Screen.Result(current.myAnimal, current.myTier, didWin = winner == mySide)
                         },
                         soundEffects = soundEffects,
+                        onQuit = ::quitMatch,
                     )
                 }
             }
@@ -374,6 +424,11 @@ fun MathTugOfWarApp(
                     router.send(GameMessage.NewTeamRequest)
                 },
             )
+
+            Screen.Stats -> {
+                val stats by statsStore.stats.collectAsState()
+                StatsScreen(stats = stats, onBack = { screen = Screen.Lobby })
+            }
         }
     }
 

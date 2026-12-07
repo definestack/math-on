@@ -187,6 +187,43 @@ class GameScreenTest {
         assertEquals(0, engine.matchState.value.pullCount)
     }
 
+    @Test
+    fun `tapping Quit then confirming calls onQuit exactly once`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        var quitCount = 0
+        composeRule.setContent {
+            GameScreen(
+                engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT,
+                onMatchEnded = {}, onQuit = { quitCount++ },
+            )
+        }
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, quitCount)
+    }
+
+    @Test
+    fun `tapping Quit then Cancel does not call onQuit and the match keeps running`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        var quitCount = 0
+        composeRule.setContent {
+            GameScreen(
+                engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT,
+                onMatchEnded = {}, onQuit = { quitCount++ },
+            )
+        }
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-cancel-button").performClick()
+
+        assertEquals(0, quitCount)
+        composeRule.onNodeWithTag("equation-text").assertExists()
+    }
+
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
     private fun solveSproutQuestion(question: String): Int {
         val match = Regex("""(\d+)\s*([+−-])\s*(\d+)""").find(question)

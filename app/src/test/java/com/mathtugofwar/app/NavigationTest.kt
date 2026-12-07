@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
@@ -17,6 +18,8 @@ import com.mathtugofwar.app.net.FakeConnectionTransport
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.stats.InMemoryStatsStore
+import com.mathtugofwar.app.stats.OpponentKind
 import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -572,6 +575,126 @@ class NavigationTest {
 
         assertFalse(permissionsRequested)
         assertEquals(ConnectionStatus.DISCONNECTED, runBlocking { realTransport.connectionStatus().first() })
+    }
+
+    @Test
+    fun `winning a match records a Win against the human bucket`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        winMatchByAnsweringOnKeypad()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.wins)
+        assertEquals(0, statsStore.stats.value.vsComputer.wins)
+    }
+
+    @Test
+    fun `losing a match records a Loss against the human bucket`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        guest.send(GameMessage.RosterPick(Side.GUEST, Animal.BEAR).encode())
+        repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.losses)
+    }
+
+    @Test
+    fun `quitting mid-match records Aborted and returns to a Lobby that can Host or Join again`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `quitting a Play vs Computer match records Aborted against the computer bucket and leaves the Lobby usable`() {
+        val statsStore = InMemoryStatsStore()
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), statsStore = statsStore) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithText("Confirm").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, statsStore.stats.value.vsComputer.aborted)
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `a dropped connection mid-match records an Aborted outcome`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        host.simulateDisconnectForTest()
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `a dropped connection before any match starts does not record a spurious Aborted`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        pairAsHostAndPick(host, guest)
+
+        guest.disconnect()
+        composeRule.waitForIdle()
+
+        assertEquals(0, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `a process killed mid-match is reconciled as Aborted on the next launch`() {
+        val statsStore = InMemoryStatsStore()
+        statsStore.markMatchInProgress(OpponentKind.HUMAN)
+
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), statsStore = statsStore) }
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `the Lobby's Stats button reaches the Stats screen and Back returns`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Stats").performScrollTo().performClick()
+        // The Stats screen's Back button sits below the fold in the test window's small default
+        // size, so it needs an explicit scroll into view before performClick() can hit it.
+        composeRule.onNodeWithText("Back").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Host Game").assertExists()
     }
 
     /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */

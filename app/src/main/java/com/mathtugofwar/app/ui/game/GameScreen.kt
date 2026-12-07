@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -111,6 +113,11 @@ private suspend fun awaitFrames(durationMs: Long) {
  * message drives it: both sides only ever reach this composable once the existing `ReadyToStart`
  * start handshake has completed, so starting the countdown locally on each side at that moment
  * keeps the two in step (modulo ordinary message latency), without inventing a new wire message.
+ *
+ * A "Quit" button lets the player deliberately end the match early (there was previously no way
+ * to leave [GameScreen] except by winning, losing, or the connection dropping). Tapping it opens a
+ * confirming dialog -- so an accidental tap can't lose progress -- and only calls [onQuit] once
+ * the player confirms; `Navigation.kt` records that as an Aborted match outcome.
  */
 @Composable
 fun GameScreen(
@@ -121,6 +128,7 @@ fun GameScreen(
     myTier: DifficultyTier,
     onMatchEnded: (winner: Side) -> Unit,
     soundEffects: SoundEffects = NoOpSoundEffects,
+    onQuit: () -> Unit = {},
 ) {
     val matchState by engine.matchState.collectAsState()
 
@@ -128,6 +136,8 @@ fun GameScreen(
     var equation by remember(myTier) { mutableStateOf(generator.next(myTier)) }
     val buffer = remember { AnswerInputBuffer() }
     val typed by buffer.text.collectAsState()
+
+    var showQuitConfirm by remember { mutableStateOf(false) }
 
     var countdownSecondsLeft by remember { mutableStateOf(3) }
     LaunchedEffect(Unit) {
@@ -173,6 +183,14 @@ fun GameScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PlankButton(
+                    onClick = { showQuitConfirm = true },
+                    modifier = Modifier.testTag("quit-button"),
+                ) {
+                    Text("Quit", fontSize = 14.sp)
+                }
+            }
             RopeScene(
                 pullTowardMe = pullTowardMe,
                 myAnimal = myAnimal,
@@ -224,6 +242,26 @@ fun GameScreen(
                 )
             }
         }
+    }
+
+    if (showQuitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showQuitConfirm = false },
+            title = { Text("Quit match?") },
+            text = { Text("This will count as aborted.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { showQuitConfirm = false; onQuit() },
+                    modifier = Modifier.testTag("quit-confirm-button"),
+                ) { Text("Quit") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showQuitConfirm = false },
+                    modifier = Modifier.testTag("quit-cancel-button"),
+                ) { Text("Cancel") }
+            },
+        )
     }
 }
 
