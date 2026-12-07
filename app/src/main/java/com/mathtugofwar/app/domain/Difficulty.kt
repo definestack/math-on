@@ -1,9 +1,10 @@
 package com.mathtugofwar.app.domain
 
 /**
- * The four selectable difficulty tiers. Each player picks their own tier
- * independently before a match; there is no single shared/host-chosen
- * difficulty.
+ * The four selectable difficulty tiers. In a human-vs-human match, only the host picks: both
+ * sides play that one shared tier, and the guest is only notified of the host's choice (see
+ * `Screen.GuestDifficultyNotice` in `Navigation.kt`). In Play vs Computer, the human (always
+ * host) picks for themself as before.
  */
 enum class DifficultyTier(
     val emoji: String,

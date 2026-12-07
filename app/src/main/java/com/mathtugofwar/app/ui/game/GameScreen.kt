@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -66,9 +69,28 @@ import com.mathtugofwar.app.ui.theme.RopeColor
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
 
+/** How long each number of the pre-match countdown stays up. */
+internal const val COUNTDOWN_STEP_MS = 1000L
+
 private fun teamColorFor(side: Side): Color = if (side == Side.HOST) HostTeamColor else GuestTeamColor
 
 private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.HOST
+
+/**
+ * Suspends until [durationMs] of frame time has passed. Driven by the frame clock (not
+ * `kotlinx.coroutines.delay`): Compose's test tooling only auto-advances frame-based work while
+ * idling, not real-time coroutine delays, so a `delay()`-based timer would never resolve under
+ * `ComposeTestRule`'s default auto-advancing clock (the same trap `Navigation.kt`'s splash timer
+ * documents and avoids the same way).
+ */
+private suspend fun awaitFrames(durationMs: Long) {
+    var startNanos = -1L
+    while (true) {
+        val nanos = withFrameNanos { it }
+        if (startNanos < 0) startNanos = nanos
+        if (nanos - startNanos >= durationMs * 1_000_000L) break
+    }
+}
 
 /**
  * The in-match screen: this player's equation, a numeric keypad, and the shared rope.
@@ -84,6 +106,18 @@ private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.
  *
  * This player's trio is three [myAnimal]s; the opposing trio is three [opponentAnimal]s (the
  * opponent's own roster pick). Each trio wears its own team's neckerchief color.
+ *
+ * Every time this composable is freshly mounted -- i.e. every match, including Play Again/Rematch,
+ * since `Navigation.kt` wraps each match's `GameScreen` in `key(match) { ... }` -- a local 3-2-1
+ * countdown overlays the rope scene and the keypad is disabled until it finishes. No network
+ * message drives it: both sides only ever reach this composable once the existing `ReadyToStart`
+ * start handshake has completed, so starting the countdown locally on each side at that moment
+ * keeps the two in step (modulo ordinary message latency), without inventing a new wire message.
+ *
+ * A "Quit" button lets the player deliberately end the match early (there was previously no way
+ * to leave [GameScreen] except by winning, losing, or the connection dropping). Tapping it opens a
+ * confirming dialog -- so an accidental tap can't lose progress -- and only calls [onQuit] once
+ * the player confirms; `Navigation.kt` records that as an Aborted match outcome.
  */
 @Composable
 fun GameScreen(
@@ -94,6 +128,7 @@ fun GameScreen(
     myTier: DifficultyTier,
     onMatchEnded: (winner: Side) -> Unit,
     soundEffects: SoundEffects = NoOpSoundEffects,
+    onQuit: () -> Unit = {},
 ) {
     val matchState by engine.matchState.collectAsState()
 
@@ -101,6 +136,17 @@ fun GameScreen(
     var equation by remember(myTier) { mutableStateOf(generator.next(myTier)) }
     val buffer = remember { AnswerInputBuffer() }
     val typed by buffer.text.collectAsState()
+
+    var showQuitConfirm by remember { mutableStateOf(false) }
+
+    var countdownSecondsLeft by remember { mutableStateOf(3) }
+    LaunchedEffect(Unit) {
+        for (remaining in 3 downTo 1) {
+            countdownSecondsLeft = remaining
+            awaitFrames(COUNTDOWN_STEP_MS)
+        }
+        countdownSecondsLeft = 0
+    }
 
     val currentOnMatchEnded by rememberUpdatedState(onMatchEnded)
     val currentSoundEffects by rememberUpdatedState(soundEffects)
@@ -137,6 +183,14 @@ fun GameScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PlankButton(
+                    onClick = { showQuitConfirm = true },
+                    modifier = Modifier.testTag("quit-button"),
+                ) {
+                    Text("Quit", fontSize = 14.sp)
+                }
+            }
             RopeScene(
                 pullTowardMe = pullTowardMe,
                 myAnimal = myAnimal,
@@ -169,8 +223,45 @@ fun GameScreen(
                 onDigit = buffer::digit,
                 onBackspace = buffer::backspace,
                 onSubmit = ::submit,
+                enabled = countdownSecondsLeft == 0,
             )
         }
+        if (countdownSecondsLeft > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("countdown-overlay"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = countdownSecondsLeft.toString(),
+                    color = PlankText,
+                    fontSize = 72.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("countdown-value"),
+                )
+            }
+        }
+    }
+
+    if (showQuitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showQuitConfirm = false },
+            title = { Text("Quit match?") },
+            text = { Text("This will count as aborted.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { showQuitConfirm = false; onQuit() },
+                    modifier = Modifier.testTag("quit-confirm-button"),
+                ) { Text("Quit") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showQuitConfirm = false },
+                    modifier = Modifier.testTag("quit-cancel-button"),
+                ) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -338,9 +429,9 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
     }
 }
 
-/** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. */
+/** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. Disabled during the countdown. */
 @Composable
-private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit) {
+private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -348,19 +439,21 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
                     KeypadKey(
                         label = digit.toString(),
                         tag = "keypad-digit-$digit",
+                        enabled = enabled,
                         onClick = { onDigit(digit) },
                     )
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            KeypadKey(label = "←", tag = "keypad-backspace", onClick = onBackspace)
-            KeypadKey(label = "0", tag = "keypad-digit-0", onClick = { onDigit(0) })
+            KeypadKey(label = "←", tag = "keypad-backspace", enabled = enabled, onClick = onBackspace)
+            KeypadKey(label = "0", tag = "keypad-digit-0", enabled = enabled, onClick = { onDigit(0) })
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
                 accentTop = HostTeamColor,
                 accentBottom = HostTeamColor,
+                enabled = enabled,
                 onClick = onSubmit,
             )
         }
@@ -373,10 +466,12 @@ private fun RowScope.KeypadKey(
     tag: String,
     accentTop: Color = PlankLight,
     accentBottom: Color = PlankDark,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     PlankButton(
         onClick = onClick,
+        enabled = enabled,
         accentTop = accentTop,
         accentBottom = accentBottom,
         modifier = Modifier

@@ -42,11 +42,18 @@ import kotlin.random.Random
  * `delay()` loop never satisfies that drain (unlike [GameEngine]'s listeners, which only ever
  * suspend on a channel with nothing scheduled once idle) -- `backgroundScope` is exempt from that
  * drain while still letting explicit `advanceTimeBy`/`runCurrent` calls fire its ticks on demand.
+ *
+ * [startupGraceMs] delays only the *first* tick of every ramp start (initial construction and
+ * every [resetRamp], i.e. every match and rematch) by that much, on top of the ramp's own first
+ * interval. It defaults to 0 (no change for existing callers/tests); `Navigation.kt` passes one
+ * matching `GameScreen`'s on-screen 3-2-1 countdown, so the computer doesn't rack up a free pull
+ * on its real timer while the human's keypad is still disabled waiting out that countdown.
  */
 class ComputerOpponentTransport(
     private val scope: CoroutineScope,
     private val ramp: ComputerOpponentRamp = ComputerOpponentRamp(),
     private val random: Random = Random,
+    private val startupGraceMs: Long = 0L,
 ) : ConnectionTransport {
 
     private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
@@ -86,9 +93,10 @@ class ComputerOpponentTransport(
     override fun connectionStatus(): Flow<ConnectionStatus> = status
 
     // Never actually called: solo mode skips pairing/discovery entirely (see Navigation.kt).
-    override fun startHosting(onStartFailed: (reason: String) -> Unit, onIncomingRequest: (String, String) -> Unit) = Unit
+    override fun startHosting(onStartFailed: (reason: String) -> Unit, onIncomingRequest: (String, String, String) -> Unit) = Unit
     override fun startDiscovery(onStartFailed: (reason: String) -> Unit, onDeviceFound: (String, String) -> Unit) = Unit
-    override fun acceptConnection(endpointId: String) = Unit
+    override fun acceptConnection(endpointId: String, onConnectionPending: (String) -> Unit) = Unit
+    override fun confirmConnection(endpointId: String) = Unit
     override fun rejectConnection(endpointId: String) = Unit
 
     override fun disconnect() {
@@ -97,6 +105,7 @@ class ComputerOpponentTransport(
 
     private fun startRamp() {
         rampJob = scope.launch {
+            delay(startupGraceMs)
             while (true) {
                 delay(ramp.currentIntervalMs)
                 incoming.trySend(GameMessage.CorrectAnswer(Side.GUEST).encode())

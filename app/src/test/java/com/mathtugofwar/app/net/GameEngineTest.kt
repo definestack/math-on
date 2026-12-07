@@ -25,7 +25,7 @@ class GameEngineTest {
         val hostTransport = FakeConnectionTransport()
         val guestTransport = FakeConnectionTransport()
         hostTransport.linkTo(guestTransport)
-        hostTransport.startHosting { _, _ -> }
+        hostTransport.startHosting { _, _, _ -> }
         guestTransport.startDiscovery { id, _ -> guestTransport.acceptConnection(id) }
         hostTransport.acceptConnection("guest-endpoint")
 
@@ -49,7 +49,7 @@ class GameEngineTest {
         val hostTransport = FakeConnectionTransport()
         val guestTransport = FakeConnectionTransport()
         hostTransport.linkTo(guestTransport)
-        hostTransport.startHosting { _, _ -> }
+        hostTransport.startHosting { _, _, _ -> }
         guestTransport.acceptConnection("x")
         hostTransport.acceptConnection("y")
         val hostEngine = GameEngine(hostTransport, isHost = true, scope = this + Job())
@@ -67,7 +67,7 @@ class GameEngineTest {
         val hostTransport = FakeConnectionTransport()
         val guestTransport = FakeConnectionTransport()
         hostTransport.linkTo(guestTransport)
-        hostTransport.startHosting { _, _ -> }
+        hostTransport.startHosting { _, _, _ -> }
         guestTransport.startDiscovery { id, _ -> guestTransport.acceptConnection(id) }
         hostTransport.acceptConnection("guest-endpoint")
 

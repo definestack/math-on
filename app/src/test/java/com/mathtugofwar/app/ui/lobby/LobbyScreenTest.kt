@@ -68,9 +68,10 @@ class LobbyScreenTest {
         transport.simulateStartFailureForTest()
         composeRule.waitForIdle()
 
-        hostingPeer.startHosting { endpointId, _ -> hostingPeer.acceptConnection(endpointId) }
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
         composeRule.onNodeWithText("Join Game").performClick()
         composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
         assertEquals(false, connectedAsHost)
@@ -160,6 +161,57 @@ class LobbyScreenTest {
     }
 
     @Test
+    fun `the host's dialog shows the authentication code to confirm against the friend's screen`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Host Game").performClick()
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone", "7-42")
+
+        composeRule.onNode(hasText("7-42", substring = true)).assertExists()
+    }
+
+    @Test
+    fun `tapping a discovered device shows a confirm dialog with a code instead of connecting immediately`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performClick()
+
+        // Not connected yet -- a code must be confirmed first.
+        composeRule.onNodeWithText("Connect").assertExists()
+        assertEquals(null, connectedAsHost)
+
+        composeRule.onNodeWithText("Connect").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, connectedAsHost)
+    }
+
+    @Test
+    fun `canceling the discoverer's confirm dialog does not connect`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performClick()
+
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connect").assertDoesNotExist()
+        assertEquals(null, connectedAsHost)
+    }
+
+    @Test
     fun `host flow calls onConnected with isHost true once the peer accepts too`() {
         val transport = FakeConnectionTransport()
         val joiningPeer = FakeConnectionTransport()
@@ -174,9 +226,10 @@ class LobbyScreenTest {
         transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         // Simulates the joining device's own side of the handshake completing (its player tapped
-        // the discovered host's row) -- FakeConnectionTransport only flips to CONNECTED once both
-        // sides have called acceptConnection.
+        // the discovered host's row, then confirmed its own code dialog) -- FakeConnectionTransport
+        // only flips to CONNECTED once both sides have called acceptConnection/confirmConnection.
         joiningPeer.acceptConnection("irrelevant-from-this-side")
+        joiningPeer.confirmConnection("irrelevant-from-this-side")
         composeRule.waitForIdle()
 
         assertEquals(true, connectedAsHost)
@@ -190,7 +243,7 @@ class LobbyScreenTest {
         // Simulates the other device having already tapped "Host Game" and then "Connect" on its
         // own incoming-request dialog -- both are a different screen instance's concern, not this
         // one's, so they're driven directly on the fake here.
-        hostingPeer.startHosting { endpointId, _ -> hostingPeer.acceptConnection(endpointId) }
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
 
         var connectedAsHost: Boolean? = null
         composeRule.setContent {
@@ -199,6 +252,7 @@ class LobbyScreenTest {
 
         composeRule.onNodeWithText("Join Game").performClick()
         composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
         assertEquals(false, connectedAsHost)

@@ -15,6 +15,7 @@ import com.mathtugofwar.app.domain.friendlyDeviceName
 import com.mathtugofwar.app.net.NearbyConnectionsTransport
 import com.mathtugofwar.app.net.nearbyRuntimePermissions
 import com.mathtugofwar.app.sound.AndroidSoundEffects
+import com.mathtugofwar.app.stats.SharedPreferencesStatsStore
 import com.mathtugofwar.app.ui.theme.MathTugOfWarTheme
 
 /** Nearby Connections service id; both devices must advertise/discover under the same one. */
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
         val displayName = friendlyDeviceName()
         val transport = NearbyConnectionsTransport(this, NEARBY_SERVICE_ID, localEndpointName = displayName)
         val soundEffects = AndroidSoundEffects(this)
+        val statsStore = SharedPreferencesStatsStore(this)
         this.transport = transport
         this.soundEffects = soundEffects
         setContent {
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     MathTugOfWarApp(
                         transport = transport,
                         soundEffects = soundEffects,
+                        statsStore = statsStore,
                         onQuit = ::finish,
                         localDisplayName = displayName,
                         requestPermissions = ::requestNearbyPermissions,
