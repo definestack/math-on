@@ -3,5 +3,9 @@
     <color name="icon_background_green">#9CCB86</color>
     <color name="icon_wood_ring">#6B4423</color>
     <color name="icon_flag_red">#D94A3A</color>
-    <color name="splash_background">#9CCB86</color>
+    <!-- Matches the color JungleBackground's radial sky gradient renders at the screen's exact
+         center, where the system SplashScreen API centers windowSplashScreenAnimatedIcon, so the
+         handoff from the system splash into SplashScreen's jungle scene doesn't read as a color
+         jump between two distinct screens. -->
+    <color name="splash_background">#D9EEC3</color>
 </resources>

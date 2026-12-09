@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.ui.critter.Critter
-import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.HomeButton
 
 /** Neutral neckerchief color for the waiting animation, before any team color is assigned. */
@@ -42,7 +42,7 @@ private val WAITING_CRITTER_SIZE = 72.dp
 @Composable
 fun WaitingForOpponentScreen(onHome: () -> Unit = {}) {
     Box(modifier = Modifier.fillMaxSize()) {
-        ForestBackground(modifier = Modifier.fillMaxSize())
+        JungleBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

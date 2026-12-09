@@ -5,16 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -25,8 +30,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Neckerchief color worn by the host's team. */
 val HostTeamColor = Color(0xFF3E7D44)
@@ -55,38 +63,6 @@ val Parchment = Color(0xFFFBF3E3)
 
 /** Error/warning text color legible on wood surfaces (FlagColor's contrast there is too low). */
 val ErrorTextOnWood = Color(0xFFFFB4A8)
-
-/** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
-@Composable
-fun ForestBackground(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
-        drawRect(
-            color = Color(0xFF6E9E4F),
-            topLeft = Offset(0f, size.height * 0.32f),
-            size = Size(size.width, size.height * 0.68f),
-        )
-        drawCanopy(corner = Offset(0f, 0f))
-        drawCanopy(corner = Offset(size.width, 0f))
-    }
-}
-
-private fun DrawScope.drawCanopy(corner: Offset) {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.16f
-    val direction = if (corner.x == 0f) 1f else -1f
-    listOf(
-        Offset(0f, 0f),
-        Offset(radius * 1.1f, radius * 0.2f),
-        Offset(radius * 0.3f, radius * 1.0f),
-    ).forEachIndexed { index, delta ->
-        drawCircle(
-            color = leafColors[index % leafColors.size],
-            radius = radius,
-            center = Offset(corner.x + direction * delta.x, corner.y + delta.y),
-        )
-    }
-}
 
 /**
  * A wood-plank styled panel used for the equation/answer readouts and Lobby's status text.
@@ -120,6 +96,7 @@ fun PlankButton(
     enabled: Boolean = true,
     accentTop: Color = PlankLight,
     accentBottom: Color = PlankDark,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = if (enabled) 1f else 0.5f
@@ -133,7 +110,7 @@ fun PlankButton(
             disabledContainerColor = Color.Transparent,
             disabledContentColor = PlankText.copy(alpha = alpha),
         ),
-        contentPadding = ButtonDefaults.ContentPadding,
+        contentPadding = contentPadding,
         modifier = modifier
             .background(
                 brush = Brush.verticalGradient(listOf(accentTop.copy(alpha = alpha), accentBottom.copy(alpha = alpha))),
@@ -178,12 +155,51 @@ fun HouseGlyph(modifier: Modifier = Modifier, roofColor: Color = PlankText, door
  */
 @Composable
 fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    PlankButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+    // PlankButton's default contentPadding is Material3's standard 24.dp-horizontal button
+    // padding, meant for text labels -- on a 44.dp icon-only square that alone exceeds the
+    // button's width and squeezes the glyph down to nothing. A small flat padding leaves room
+    // for the 20.dp glyph to actually render.
+    PlankButton(onClick = onClick, modifier = modifier.size(44.dp), contentPadding = PaddingValues(8.dp)) {
         HouseGlyph()
     }
 }
 
-/** A selectable wood card matching ".mini-roster" in screen-style.html. */
+/**
+ * This app's stand-in for Material3's [AlertDialog]: same wood-card look as [WoodCard] (flat
+ * [CardWood] fill, [PoleColor] border, cream [PlankText]) instead of the stock dialog's plain
+ * white Material card, which looks out of place popping up over every other plank/wood-styled
+ * screen. Callers supply their own [PlankButton]s for `confirmButton`/`dismissButton` so dialog
+ * actions match the rest of the app's buttons too, rather than stock [TextButton]s.
+ */
+@Composable
+fun ForestDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        title = title,
+        text = text,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        containerColor = CardWood,
+        titleContentColor = PlankText,
+        textContentColor = PlankText,
+    )
+}
+
+/**
+ * A selectable wood card matching ".mini-roster" in screen-style.html. A selected card gets a
+ * gold border plus a small checkmark badge in its top-right corner (matching the reference
+ * mockup's selection indicator on both the animal grid and the difficulty cards), so selection
+ * reads clearly even at a glance, not just via the border color change.
+ */
 @Composable
 fun WoodCard(
     selected: Boolean,
@@ -204,6 +220,111 @@ fun WoodCard(
     ) {
         CompositionLocalProvider(LocalContentColor provides PlankText) {
             content()
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(GoldHighlight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("✓", color = WoodText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** A simple monitor glyph (screen + stand), used for the "Play vs Computer" action. */
+@Composable
+fun ComputerGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(0f, 0f),
+            size = Size(size.width, size.height * 0.68f),
+            style = Stroke(width = size.width * 0.11f),
+        )
+        drawRect(
+            color = color,
+            topLeft = Offset(size.width * 0.38f, size.height * 0.68f),
+            size = Size(size.width * 0.24f, size.height * 0.16f),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.2f, size.height),
+            end = Offset(size.width * 0.8f, size.height),
+            strokeWidth = size.width * 0.1f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** A simple two-person glyph, used for the "Host Game" action. */
+@Composable
+fun PeopleGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val headRadius = size.minDimension * 0.15f
+        listOf(0.35f to 0f, 0.65f to 0.08f).forEach { (cx, dy) ->
+            val centerX = size.width * cx
+            drawCircle(color = color, radius = headRadius, center = Offset(centerX, size.height * (0.28f + dy)))
+            val body = Path().apply {
+                moveTo(centerX - headRadius * 1.3f, size.height * (0.95f + dy * 0.3f))
+                quadraticTo(centerX, size.height * (0.5f + dy), centerX + headRadius * 1.3f, size.height * (0.95f + dy * 0.3f))
+                close()
+            }
+            drawPath(body, color = color)
+        }
+    }
+}
+
+/** A simple "</>" code glyph, used for the "Join Game" action. */
+@Composable
+fun CodeGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val strokeWidth = size.width * 0.1f
+        val left = Path().apply {
+            moveTo(size.width * 0.38f, size.height * 0.2f)
+            lineTo(size.width * 0.08f, size.height * 0.5f)
+            lineTo(size.width * 0.38f, size.height * 0.8f)
+        }
+        val right = Path().apply {
+            moveTo(size.width * 0.62f, size.height * 0.2f)
+            lineTo(size.width * 0.92f, size.height * 0.5f)
+            lineTo(size.width * 0.62f, size.height * 0.8f)
+        }
+        drawPath(left, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+        drawPath(right, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+    }
+}
+
+/** A simple ascending bar-chart glyph, used for the "Stats" action. */
+@Composable
+fun ChartGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val barWidth = size.width * 0.22f
+        listOf(0.45f to 0f, 0.7f to 0.38f, 1f to 0.68f).forEach { (heightFrac, xFrac) ->
+            drawRect(
+                color = color,
+                topLeft = Offset(size.width * xFrac, size.height * (1f - heightFrac)),
+                size = Size(barWidth, size.height * heightFrac),
+            )
+        }
+    }
+}
+
+/** A simple settings-sliders glyph, used for the "Settings" action. */
+@Composable
+fun SlidersGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val rowYs = listOf(0.22f, 0.55f, 0.88f)
+        val knobXs = listOf(0.3f, 0.7f, 0.45f)
+        rowYs.forEachIndexed { index, yFrac ->
+            val y = size.height * yFrac
+            drawLine(color = color, start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = size.width * 0.08f, cap = StrokeCap.Round)
+            drawCircle(color = color, radius = size.width * 0.1f, center = Offset(size.width * knobXs[index], y))
         }
     }
 }

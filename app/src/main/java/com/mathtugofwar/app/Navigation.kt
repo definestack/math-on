@@ -2,9 +2,7 @@ package com.mathtugofwar.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +44,8 @@ import com.mathtugofwar.app.ui.roster.RosterPickScreen
 import com.mathtugofwar.app.ui.settings.SettingsScreen
 import com.mathtugofwar.app.ui.splash.SplashScreen
 import com.mathtugofwar.app.ui.stats.StatsScreen
+import com.mathtugofwar.app.ui.theme.ForestDialog
+import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -458,13 +458,13 @@ fun MathTugOfWarApp(
     }
 
     if (connectionLost) {
-        AlertDialog(
+        ForestDialog(
             // Modal on purpose: back/outside taps don't dismiss it; there is no screen to go back to.
             onDismissRequest = {},
             title = { Text("Connection lost") },
             text = { Text("The other phone disconnected.") },
-            confirmButton = { TextButton(onClick = { backToLobby() }) { Text("Back to Lobby") } },
-            dismissButton = { TextButton(onClick = onQuit) { Text("Quit") } },
+            confirmButton = { PlankButton(onClick = { backToLobby() }) { Text("Back to Lobby") } },
+            dismissButton = { PlankButton(onClick = onQuit) { Text("Quit") } },
         )
     }
 }

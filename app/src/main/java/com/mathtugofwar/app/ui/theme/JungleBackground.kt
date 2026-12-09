@@ -11,125 +11,334 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-private val VineColor = Color(0xFF3E7D44)
-private val PythonColor = Color(0xFF8FA33E)
-private val PythonBellyColor = Color(0xFFD9C77A)
-private val FlamingoColor = Color(0xFFF07EA0)
-private val FlamingoAccentColor = Color(0xFF4A4A4A)
+internal val SkyGlow = Color(0xFFF2FAE3)
+internal val SkyMid = Color(0xFFCDE8B4)
+internal val SkyEdge = Color(0xFF93C476)
+internal val MistyTree = Color(0xFFABD494)
+internal val GrassFar = Color(0xFF8DBD5C)
+internal val GrassNear = Color(0xFF5E9442)
+internal val GrassHighlight = Color(0xFFC9E08A)
+internal val BushDeep = Color(0xFF2B5726)
+internal val BushMid = Color(0xFF3E7D44)
+internal val BushBright = Color(0xFF6FAE4C)
+internal val BushHighlight = Color(0xFFA7D65A)
+internal val VeinHighlight = Color(0xFFD4EC8E)
+internal val VineColor = Color(0xFF3E7D44)
+internal val RockColor = Color(0xFFADAFA6)
+internal val RockShadow = Color(0xFF787C72)
+internal val RockHighlight = Color(0xFFC9CBC1)
 
 /**
- * A denser jungle backdrop than [ForestBackground]: the same sky/ground gradient, but canopy
- * clusters in all four corners plus a thin band along the top edge, a couple of hanging vines, a
- * python draped through the canopy, and a flamingo standing as background "audience", so the
- * scene reads as a fuller, livelier jungle for screens that want more than [ForestBackground]'s
- * flat two-corner look (the difficulty picker, the splash screen). All of it hand-drawn with
- * Canvas shapes, no image/vector assets, matching the rest of the app's art style; these critters
- * are background decoration only, not part of the roster of playable [com.mathtugofwar.app.domain.Animal]s.
+ * A lush jungle-clearing backdrop recreated (as hand-drawn Canvas shapes, not an image asset)
+ * from docs/sample-ui/background.png: tall canopy trees arch in from the top corners with curling
+ * vines, a soft misty glow lights the clearing overhead, shaded bush/rock clusters sit in every
+ * corner, and the grassy floor carries a gentle sunlit patch. Every leaf clump and rock is given a
+ * highlight/shadow two-tone (via [drawLeafClump] and [drawRock]'s gradients) rather than a flat
+ * fill, since that shading -- not the silhouette shapes themselves -- is most of what makes the
+ * reference art read as "illustrated" instead of "flat cartoon." Used as the backdrop for the
+ * splash screen and the difficulty-picker flow.
  */
 @Composable
 fun JungleBackground(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
-        drawRect(
-            color = Color(0xFF6E9E4F),
-            topLeft = Offset(0f, size.height * 0.32f),
-            size = Size(size.width, size.height * 0.68f),
+        drawSky()
+        drawMistyTreeLine()
+        drawGrassFloor()
+        drawBushHorizon()
+        drawArchingCanopy(directionX = 1f)
+        drawArchingCanopy(directionX = -1f)
+        drawCornerBush(anchor = Offset(0f, size.height * 0.64f), directionX = 1f, scale = 0.6f)
+        drawCornerBush(anchor = Offset(size.width, size.height * 0.7f), directionX = -1f, scale = 0.55f)
+        drawRock(center = Offset(size.width * 0.1f, size.height * 0.95f), radius = size.minDimension * 0.065f)
+        drawRock(center = Offset(size.width * 0.87f, size.height * 0.9f), radius = size.minDimension * 0.055f)
+        drawCornerBush(anchor = Offset(0f, size.height), directionX = 1f, scale = 1.05f)
+        drawCornerBush(anchor = Offset(size.width, size.height), directionX = -1f, scale = 1f)
+    }
+}
+
+/** Soft radial glow brightest in the upper clearing, darkening toward the leafy edges. */
+internal fun DrawScope.drawSky() {
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(SkyGlow, SkyMid, SkyEdge),
+            center = Offset(size.width * 0.5f, size.height * 0.28f),
+            radius = size.maxDimension * 0.65f,
+        ),
+    )
+}
+
+/** Faint distant trunks fading into the mist -- pure background depth, no hard edges. */
+internal fun DrawScope.drawMistyTreeLine(baseYFraction: Float = 0.56f) {
+    val baseY = size.height * baseYFraction
+    val trees = listOf(Triple(0.14f, 0.3f, 0.12f), Triple(0.32f, 0.22f, 0.09f), Triple(0.7f, 0.2f, 0.1f), Triple(0.86f, 0.3f, 0.11f))
+    trees.forEach { (xFrac, topFrac, r) ->
+        val x = size.width * xFrac
+        val topY = size.height * topFrac
+        drawLine(
+            color = MistyTree.copy(alpha = 0.5f),
+            start = Offset(x, baseY),
+            end = Offset(x, topY),
+            strokeWidth = size.minDimension * 0.022f,
+            cap = StrokeCap.Round,
         )
-        drawCanopy(corner = Offset(0f, 0f))
-        drawCanopy(corner = Offset(size.width, 0f))
-        drawCanopy(corner = Offset(0f, size.height))
-        drawCanopy(corner = Offset(size.width, size.height))
-        drawTopCanopyBand()
-        drawVine(x = size.width * 0.3f)
-        drawVine(x = size.width * 0.7f)
-        drawHangingPython(x = size.width * 0.5f)
-        drawFlamingo(x = size.width * 0.88f)
+        drawCircle(color = MistyTree.copy(alpha = 0.5f), radius = size.minDimension * r, center = Offset(x, topY))
     }
 }
 
-private fun DrawScope.drawCanopy(corner: Offset) {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.16f
-    val directionX = if (corner.x == 0f) 1f else -1f
-    val directionY = if (corner.y == 0f) 1f else -1f
-    listOf(
-        Offset(0f, 0f),
-        Offset(radius * 1.1f, radius * 0.2f),
-        Offset(radius * 0.3f, radius * 1.0f),
-    ).forEachIndexed { index, delta ->
-        drawCircle(
-            color = leafColors[index % leafColors.size],
-            radius = radius,
-            center = Offset(corner.x + directionX * delta.x, corner.y + directionY * delta.y),
-        )
-    }
-}
-
-/** A thin strip of extra leaf clusters along the top edge, between the two top corner canopies. */
-private fun DrawScope.drawTopCanopyBand() {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.08f
-    val count = 5
-    for (i in 1 until count) {
-        val x = size.width * i / count
-        drawCircle(color = leafColors[i % leafColors.size], radius = radius, center = Offset(x, radius * 0.6f))
-    }
-}
-
-/** A single curved vine hanging from the top canopy band down into the scene. */
-private fun DrawScope.drawVine(x: Float) {
-    val path = Path().apply {
-        moveTo(x, 0f)
-        quadraticTo(x + size.width * 0.04f, size.height * 0.15f, x, size.height * 0.3f)
-    }
-    drawPath(path = path, color = VineColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
-}
-
-/** A python draped through the canopy in a loose S-curve, similar placement/feel to [drawVine]. */
-private fun DrawScope.drawHangingPython(x: Float) {
-    val bodyWidth = size.minDimension * 0.025f
-    val path = Path().apply {
-        moveTo(x, size.height * 0.04f)
-        quadraticTo(x - size.width * 0.1f, size.height * 0.2f, x + size.width * 0.03f, size.height * 0.36f)
-        quadraticTo(x + size.width * 0.14f, size.height * 0.5f, x - size.width * 0.02f, size.height * 0.62f)
-    }
-    drawPath(path = path, color = PythonColor, style = Stroke(width = bodyWidth, cap = StrokeCap.Round))
-    drawPath(path = path, color = PythonBellyColor, style = Stroke(width = bodyWidth * 0.4f, cap = StrokeCap.Round))
-    drawCircle(color = PythonColor, radius = bodyWidth * 0.8f, center = Offset(x, size.height * 0.04f))
-}
-
-/** A flamingo standing as background "audience", resting on one leg near the ground. */
-private fun DrawScope.drawFlamingo(x: Float) {
-    val groundY = size.height * 0.9f
-    val legTopY = groundY - size.height * 0.1f
-    drawLine(
-        color = FlamingoAccentColor,
-        start = Offset(x, legTopY),
-        end = Offset(x, groundY),
-        strokeWidth = size.minDimension * 0.012f,
-        cap = StrokeCap.Round,
+/** Grassy floor: a near/far gradient plus a soft sunlit patch and a few tiny grass tufts. */
+private fun DrawScope.drawGrassFloor() {
+    val groundTop = size.height * 0.6f
+    drawRect(
+        brush = Brush.verticalGradient(colors = listOf(GrassFar, GrassNear)),
+        topLeft = Offset(0f, groundTop),
+        size = Size(size.width, size.height - groundTop),
     )
     drawOval(
-        color = FlamingoColor,
-        topLeft = Offset(x - size.width * 0.03f, legTopY - size.height * 0.08f),
-        size = Size(size.width * 0.07f, size.height * 0.08f),
+        brush = Brush.radialGradient(
+            colors = listOf(GrassHighlight.copy(alpha = 0.55f), GrassHighlight.copy(alpha = 0f)),
+            center = Offset(size.width * 0.42f, size.height * 0.72f),
+            radius = size.width * 0.55f,
+        ),
+        topLeft = Offset(-size.width * 0.2f, size.height * 0.6f),
+        size = Size(size.width * 1.3f, size.height * 0.35f),
     )
-    val neck = Path().apply {
-        moveTo(x + size.width * 0.02f, legTopY - size.height * 0.06f)
-        quadraticTo(x + size.width * 0.055f, legTopY - size.height * 0.15f, x + size.width * 0.03f, legTopY - size.height * 0.2f)
+    listOf(0.08f to 0.78f, 0.22f to 0.86f, 0.6f to 0.8f, 0.78f to 0.9f, 0.45f to 0.95f).forEach { (xFrac, yFrac) ->
+        drawSimpleBlade(
+            base = Offset(size.width * xFrac, size.height * yFrac),
+            directionX = if (xFrac < 0.5f) 1f else -1f,
+            length = size.minDimension * 0.025f,
+            width = size.minDimension * 0.006f,
+            color = GrassFar,
+        )
     }
-    drawPath(path = neck, color = FlamingoColor, style = Stroke(width = size.minDimension * 0.014f, cap = StrokeCap.Round))
-    drawCircle(
-        color = FlamingoColor,
-        radius = size.minDimension * 0.016f,
-        center = Offset(x + size.width * 0.03f, legTopY - size.height * 0.2f),
+}
+
+/**
+ * A row of shaded leaf clumps straddling the sky/grass seam, standing in for the reference
+ * image's dense bush line. Drawn as irregular overlapping blobs *on top of* both the sky and the
+ * grass (rather than a single flat-colored rect sandwiched between them) so the boundary reads as
+ * foliage instead of leaving a hard, rectangular seam across the scene.
+ */
+private fun DrawScope.drawBushHorizon() {
+    val y = size.height * 0.595f
+    val count = 7
+    for (i in 0 until count) {
+        val x = size.width * (i + 0.5f) / count
+        val r = size.minDimension * (0.075f + 0.02f * (i % 3))
+        drawLeafClump(
+            center = Offset(x, y),
+            radiusX = r * 1.3f,
+            radiusY = r,
+            base = if (i % 2 == 0) BushDeep else BushMid,
+            highlight = BushBright,
+        )
+    }
+}
+
+/**
+ * A puffy leaf cluster shaded like a lit sphere: an off-center radial gradient from [highlight] to
+ * [base] stands in for a painted highlight/shadow pass, which is what makes clumps of these read
+ * as foliage instead of flat bubbles. Reused for the canopy, the horizon bushes, and every corner
+ * bush so the whole scene shares one consistent "leaf" look.
+ */
+internal fun DrawScope.drawLeafClump(center: Offset, radiusX: Float, radiusY: Float, base: Color, highlight: Color) {
+    drawOval(
+        color = base,
+        topLeft = Offset(center.x - radiusX, center.y - radiusY),
+        size = Size(radiusX * 2f, radiusY * 2f),
     )
-    drawLine(
-        color = FlamingoAccentColor,
-        start = Offset(x + size.width * 0.035f, legTopY - size.height * 0.2f),
-        end = Offset(x + size.width * 0.06f, legTopY - size.height * 0.195f),
-        strokeWidth = size.minDimension * 0.01f,
-        cap = StrokeCap.Round,
+    val hx = radiusX * 0.6f
+    val hy = radiusY * 0.52f
+    val hCenter = Offset(center.x - radiusX * 0.3f, center.y - radiusY * 0.3f)
+    drawOval(
+        color = highlight.copy(alpha = 0.8f),
+        topLeft = Offset(hCenter.x - hx, hCenter.y - hy),
+        size = Size(hx * 2f, hy * 2f),
+    )
+}
+
+/**
+ * One side of the arching canopy: a cluster of shaded leaf clumps draping across the top edge,
+ * and a couple of curling vines. Mirrored for the opposite corner via [directionX] -- see the
+ * Compose Canvas Illustration skill's "reflect the coordinate space, not the rendered layer"
+ * guidance -- so this is written once for both corners.
+ */
+internal fun DrawScope.drawArchingCanopy(directionX: Float) {
+    val originX = if (directionX > 0) 0f else size.width
+    val w = size.width
+    val h = size.height
+
+    data class Clump(val dx: Float, val dy: Float, val rx: Float, val ry: Float, val color: Color)
+    val clumps = listOf(
+        Clump(0.0f, -0.02f, 0.2f, 0.17f, BushDeep),
+        Clump(0.1f, -0.03f, 0.18f, 0.15f, BushMid),
+        Clump(0.2f, 0.0f, 0.17f, 0.14f, BushDeep),
+        Clump(0.3f, -0.02f, 0.16f, 0.13f, BushMid),
+        Clump(0.4f, 0.02f, 0.14f, 0.12f, BushDeep),
+        Clump(0.47f, -0.01f, 0.12f, 0.1f, BushMid),
+        Clump(0.05f, 0.1f, 0.15f, 0.13f, BushBright),
+        Clump(0.16f, 0.08f, 0.14f, 0.12f, BushMid),
+        Clump(0.27f, 0.11f, 0.13f, 0.11f, BushDeep),
+        Clump(0.37f, 0.09f, 0.12f, 0.1f, BushBright),
+        Clump(0.0f, 0.18f, 0.11f, 0.1f, BushMid),
+        Clump(0.1f, 0.2f, 0.1f, 0.09f, BushDeep),
+        Clump(0.2f, 0.17f, 0.09f, 0.08f, BushBright),
+    )
+    clumps.forEach { c ->
+        drawLeafClump(
+            center = Offset(originX + directionX * w * c.dx, h * c.dy),
+            radiusX = size.minDimension * c.rx,
+            radiusY = size.minDimension * c.ry,
+            base = c.color,
+            highlight = BushHighlight,
+        )
+    }
+
+    drawCurlyVine(start = Offset(originX + directionX * w * 0.3f, h * 0.1f), directionX = directionX, length = h * 0.18f, radius = w * 0.028f)
+    drawCurlyVine(start = Offset(originX + directionX * w * 0.2f, h * 0.15f), directionX = directionX, length = h * 0.13f, radius = w * 0.02f)
+}
+
+/**
+ * A vine that spirals down from [start] (an Archimedean-style curl, radius shrinking as it
+ * descends) and ends in a small fan of leaves -- the reference's vines coil, they don't just sag
+ * in a single smooth arc.
+ */
+private fun DrawScope.drawCurlyVine(start: Offset, directionX: Float, length: Float, radius: Float) {
+    val steps = 28
+    val turns = 2.1f
+    val path = Path()
+    var leafPoint = start
+    for (i in 0..steps) {
+        val t = i / steps.toFloat()
+        val angle = t * turns * (2f * PI).toFloat()
+        val r = radius * (0.15f + 0.85f * (1f - t))
+        val x = start.x + directionX * t * length * 0.1f + r * cos(angle)
+        val y = start.y + t * length + r * sin(angle) * 0.6f
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        leafPoint = Offset(x, y)
+    }
+    drawPath(path, color = VineColor, style = Stroke(width = radius * 0.3f, cap = StrokeCap.Round))
+    drawLeafTrio(at = leafPoint, directionX = directionX, leafSize = radius * 1.7f)
+}
+
+/** A small fan of three leaves at the tip of a vine curl. */
+private fun DrawScope.drawLeafTrio(at: Offset, directionX: Float, leafSize: Float) {
+    listOf(-0.5f, 0f, 0.5f).forEach { tilt ->
+        val tipX = at.x + directionX * leafSize
+        val tipY = at.y + leafSize * tilt
+        val leaf = Path().apply {
+            moveTo(at.x, at.y)
+            quadraticTo(at.x + directionX * leafSize * 0.5f, at.y + leafSize * tilt * 0.4f - leafSize * 0.35f, tipX, tipY)
+            quadraticTo(at.x + directionX * leafSize * 0.5f, at.y + leafSize * tilt * 0.4f + leafSize * 0.35f, at.x, at.y)
+            close()
+        }
+        drawPath(leaf, color = BushBright)
+    }
+}
+
+/**
+ * A leafy bush cluster anchored at a point and fanning inward/upward -- used for every corner
+ * (and the two mid-edge clusters) by mirroring [directionX], the same pattern [drawArchingCanopy]
+ * uses, instead of four separate hand-authored bushes.
+ */
+internal fun DrawScope.drawCornerBush(anchor: Offset, directionX: Float, scale: Float) {
+    val unit = size.minDimension * 0.17f * scale
+
+    data class Clump(val dx: Float, val dy: Float, val r: Float, val color: Color)
+    val clumps = listOf(
+        Clump(0.3f, 0.5f, 0.6f, BushDeep),
+        Clump(0.95f, 0.42f, 0.52f, BushMid),
+        Clump(0.15f, 0.18f, 0.44f, BushMid),
+        Clump(1.35f, 0.16f, 0.4f, BushDeep),
+        Clump(0.6f, 0.1f, 0.34f, BushBright),
+    )
+    clumps.forEach { c ->
+        drawLeafClump(
+            center = Offset(anchor.x + directionX * unit * c.dx, anchor.y - unit * c.dy),
+            radiusX = unit * c.r,
+            radiusY = unit * c.r * 0.85f,
+            base = c.color,
+            highlight = BushHighlight,
+        )
+    }
+
+    val blades = listOf(0.05f to 1.6f, 0.5f to 2.1f, 0.95f to 1.8f, 1.35f to 1.4f, 0.2f to 1.9f)
+    blades.forEachIndexed { index, (dx, bladeHeight) ->
+        drawVeinedBlade(
+            base = Offset(anchor.x + directionX * unit * dx, anchor.y),
+            directionX = directionX,
+            length = unit * bladeHeight,
+            width = unit * 0.32f,
+            bladeColor = if (index % 2 == 0) BushDeep else BushMid,
+            veinColor = if (index % 2 == 0) BushHighlight else VeinHighlight,
+        )
+    }
+}
+
+/**
+ * A broad pointed leaf blade with a lighter center-vein stripe layered on top -- the reference's
+ * leaves are two-tone (dark edge, light spine), not a single flat color.
+ */
+private fun DrawScope.drawVeinedBlade(
+    base: Offset,
+    directionX: Float,
+    length: Float,
+    width: Float,
+    bladeColor: Color,
+    veinColor: Color,
+) {
+    val tipX = base.x + directionX * length * 0.2f
+    val tipY = base.y - length
+    fun bladeShape(edgeWidth: Float): Path = Path().apply {
+        moveTo(base.x - edgeWidth / 2f, base.y)
+        quadraticTo(base.x + directionX * length * 0.08f, base.y - length * 0.5f, tipX, tipY)
+        quadraticTo(base.x + directionX * length * 0.32f, base.y - length * 0.5f, base.x + edgeWidth / 2f, base.y)
+        close()
+    }
+    drawPath(bladeShape(width), color = bladeColor)
+    drawPath(bladeShape(width * 0.35f), color = veinColor.copy(alpha = 0.8f))
+}
+
+/** A single pointed grass tuft blade, used sparingly across the grass floor. */
+internal fun DrawScope.drawSimpleBlade(base: Offset, directionX: Float, length: Float, width: Float, color: Color) {
+    val tipX = base.x + directionX * length * 0.15f
+    val tipY = base.y - length
+    val path = Path().apply {
+        moveTo(base.x - width / 2f, base.y)
+        quadraticTo(base.x + directionX * length * 0.05f, base.y - length * 0.5f, tipX, tipY)
+        quadraticTo(base.x + directionX * length * 0.25f, base.y - length * 0.5f, base.x + width / 2f, base.y)
+        close()
+    }
+    drawPath(path, color = color)
+}
+
+/** A faceted rock -- a jittered polygon shaded light-to-dark top-to-bottom, with a soft ground shadow. */
+internal fun DrawScope.drawRock(center: Offset, radius: Float) {
+    drawOval(
+        color = Color.Black.copy(alpha = 0.15f),
+        topLeft = Offset(center.x - radius * 1.05f, center.y + radius * 0.55f),
+        size = Size(radius * 2.1f, radius * 0.6f),
+    )
+    val points = 7
+    val path = Path()
+    for (i in 0 until points) {
+        val angle = (i.toFloat() / points) * (2f * PI).toFloat() - (PI / 2f).toFloat()
+        val jitter = if (i % 2 == 0) 1f else 0.82f
+        val x = center.x + radius * jitter * cos(angle)
+        val y = center.y + radius * 0.8f * jitter * sin(angle)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(
+        path,
+        brush = Brush.verticalGradient(
+            colors = listOf(RockHighlight, RockColor, RockShadow),
+            startY = center.y - radius,
+            endY = center.y + radius,
+        ),
     )
 }
