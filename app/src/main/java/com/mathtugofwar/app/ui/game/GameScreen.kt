@@ -55,7 +55,7 @@ import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.input.AnswerInputBuffer
 import com.mathtugofwar.app.ui.theme.FlagColor
-import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.HostTeamColor
@@ -179,7 +179,7 @@ fun GameScreen(
     val pullTowardMe = if (mySide == Side.HOST) matchState.pullCount else -matchState.pullCount
 
     Box(modifier = Modifier.fillMaxSize()) {
-        ForestBackground(modifier = Modifier.fillMaxSize())
+        JungleBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

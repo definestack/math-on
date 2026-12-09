@@ -34,7 +34,7 @@ import com.mathtugofwar.app.net.IncomingConnectionState
 import com.mathtugofwar.app.net.OutgoingConnectionGate
 import com.mathtugofwar.app.net.OutgoingConnectionState
 import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
-import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.PlankPanel
 
@@ -161,7 +161,7 @@ fun LobbyScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        ForestBackground(modifier = Modifier.fillMaxSize())
+        JungleBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

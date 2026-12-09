@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 
 /** Neckerchief color worn by the host's team. */
@@ -55,38 +54,6 @@ val Parchment = Color(0xFFFBF3E3)
 
 /** Error/warning text color legible on wood surfaces (FlagColor's contrast there is too low). */
 val ErrorTextOnWood = Color(0xFFFFB4A8)
-
-/** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
-@Composable
-fun ForestBackground(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
-        drawRect(
-            color = Color(0xFF6E9E4F),
-            topLeft = Offset(0f, size.height * 0.32f),
-            size = Size(size.width, size.height * 0.68f),
-        )
-        drawCanopy(corner = Offset(0f, 0f))
-        drawCanopy(corner = Offset(size.width, 0f))
-    }
-}
-
-private fun DrawScope.drawCanopy(corner: Offset) {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.16f
-    val direction = if (corner.x == 0f) 1f else -1f
-    listOf(
-        Offset(0f, 0f),
-        Offset(radius * 1.1f, radius * 0.2f),
-        Offset(radius * 0.3f, radius * 1.0f),
-    ).forEachIndexed { index, delta ->
-        drawCircle(
-            color = leafColors[index % leafColors.size],
-            radius = radius,
-            center = Offset(corner.x + direction * delta.x, corner.y + delta.y),
-        )
-    }
-}
 
 /**
  * A wood-plank styled panel used for the equation/answer readouts and Lobby's status text.

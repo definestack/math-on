@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.stats.MatchStats
 import com.mathtugofwar.app.stats.OpponentRecord
-import com.mathtugofwar.app.ui.theme.ForestBackground
+import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.PlankPanel
 
@@ -29,7 +29,7 @@ import com.mathtugofwar.app.ui.theme.PlankPanel
 @Composable
 fun StatsScreen(stats: MatchStats, onBack: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
-        ForestBackground(modifier = Modifier.fillMaxSize())
+        JungleBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
