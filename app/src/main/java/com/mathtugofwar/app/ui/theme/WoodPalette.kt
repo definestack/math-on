@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
@@ -94,6 +96,7 @@ fun PlankButton(
     enabled: Boolean = true,
     accentTop: Color = PlankLight,
     accentBottom: Color = PlankDark,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = if (enabled) 1f else 0.5f
@@ -107,7 +110,7 @@ fun PlankButton(
             disabledContainerColor = Color.Transparent,
             disabledContentColor = PlankText.copy(alpha = alpha),
         ),
-        contentPadding = ButtonDefaults.ContentPadding,
+        contentPadding = contentPadding,
         modifier = modifier
             .background(
                 brush = Brush.verticalGradient(listOf(accentTop.copy(alpha = alpha), accentBottom.copy(alpha = alpha))),
@@ -152,9 +155,43 @@ fun HouseGlyph(modifier: Modifier = Modifier, roofColor: Color = PlankText, door
  */
 @Composable
 fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    PlankButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+    // PlankButton's default contentPadding is Material3's standard 24.dp-horizontal button
+    // padding, meant for text labels -- on a 44.dp icon-only square that alone exceeds the
+    // button's width and squeezes the glyph down to nothing. A small flat padding leaves room
+    // for the 20.dp glyph to actually render.
+    PlankButton(onClick = onClick, modifier = modifier.size(44.dp), contentPadding = PaddingValues(8.dp)) {
         HouseGlyph()
     }
+}
+
+/**
+ * This app's stand-in for Material3's [AlertDialog]: same wood-card look as [WoodCard] (flat
+ * [CardWood] fill, [PoleColor] border, cream [PlankText]) instead of the stock dialog's plain
+ * white Material card, which looks out of place popping up over every other plank/wood-styled
+ * screen. Callers supply their own [PlankButton]s for `confirmButton`/`dismissButton` so dialog
+ * actions match the rest of the app's buttons too, rather than stock [TextButton]s.
+ */
+@Composable
+fun ForestDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        title = title,
+        text = text,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        containerColor = CardWood,
+        titleContentColor = PlankText,
+        textContentColor = PlankText,
+    )
 }
 
 /**

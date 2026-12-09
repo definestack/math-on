@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +41,7 @@ import com.mathtugofwar.app.ui.theme.ChartGlyph
 import com.mathtugofwar.app.ui.theme.CodeGlyph
 import com.mathtugofwar.app.ui.theme.ComputerGlyph
 import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
+import com.mathtugofwar.app.ui.theme.ForestDialog
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PeopleGlyph
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -275,23 +274,23 @@ fun LobbyScreen(
     val pending = pendingState as? IncomingConnectionState.Pending
     val currentGate = gate
     if (pending != null && currentGate != null) {
-        AlertDialog(
+        ForestDialog(
             onDismissRequest = { currentGate.reject() },
             title = { Text("Connection request") },
             text = { AuthenticationCodeDialogText(pending.endpointName, pending.authenticationDigits) },
-            confirmButton = { TextButton(onClick = { currentGate.accept() }) { Text("Connect") } },
-            dismissButton = { TextButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
+            confirmButton = { PlankButton(onClick = { currentGate.accept() }) { Text("Connect") } },
+            dismissButton = { PlankButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
         )
     }
 
     val outgoingPending = outgoingPendingState as? OutgoingConnectionState.Pending
     if (outgoingPending != null) {
-        AlertDialog(
+        ForestDialog(
             onDismissRequest = { outgoingGate.reject() },
             title = { Text("Connection request") },
             text = { AuthenticationCodeDialogText(outgoingPending.endpointName, outgoingPending.authenticationDigits) },
-            confirmButton = { TextButton(onClick = { outgoingGate.confirm() }) { Text("Connect") } },
-            dismissButton = { TextButton(onClick = { outgoingGate.reject() }) { Text("Cancel") } },
+            confirmButton = { PlankButton(onClick = { outgoingGate.confirm() }) { Text("Connect") } },
+            dismissButton = { PlankButton(onClick = { outgoingGate.reject() }) { Text("Cancel") } },
         )
     }
 }

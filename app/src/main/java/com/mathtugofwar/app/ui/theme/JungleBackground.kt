@@ -15,22 +15,22 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val SkyGlow = Color(0xFFF2FAE3)
-private val SkyMid = Color(0xFFCDE8B4)
-private val SkyEdge = Color(0xFF93C476)
-private val MistyTree = Color(0xFFABD494)
-private val GrassFar = Color(0xFF8DBD5C)
-private val GrassNear = Color(0xFF5E9442)
-private val GrassHighlight = Color(0xFFC9E08A)
-private val BushDeep = Color(0xFF2B5726)
-private val BushMid = Color(0xFF3E7D44)
-private val BushBright = Color(0xFF6FAE4C)
-private val BushHighlight = Color(0xFFA7D65A)
-private val VeinHighlight = Color(0xFFD4EC8E)
-private val VineColor = Color(0xFF3E7D44)
-private val RockColor = Color(0xFFADAFA6)
-private val RockShadow = Color(0xFF787C72)
-private val RockHighlight = Color(0xFFC9CBC1)
+internal val SkyGlow = Color(0xFFF2FAE3)
+internal val SkyMid = Color(0xFFCDE8B4)
+internal val SkyEdge = Color(0xFF93C476)
+internal val MistyTree = Color(0xFFABD494)
+internal val GrassFar = Color(0xFF8DBD5C)
+internal val GrassNear = Color(0xFF5E9442)
+internal val GrassHighlight = Color(0xFFC9E08A)
+internal val BushDeep = Color(0xFF2B5726)
+internal val BushMid = Color(0xFF3E7D44)
+internal val BushBright = Color(0xFF6FAE4C)
+internal val BushHighlight = Color(0xFFA7D65A)
+internal val VeinHighlight = Color(0xFFD4EC8E)
+internal val VineColor = Color(0xFF3E7D44)
+internal val RockColor = Color(0xFFADAFA6)
+internal val RockShadow = Color(0xFF787C72)
+internal val RockHighlight = Color(0xFFC9CBC1)
 
 /**
  * A lush jungle-clearing backdrop recreated (as hand-drawn Canvas shapes, not an image asset)
@@ -61,7 +61,7 @@ fun JungleBackground(modifier: Modifier = Modifier) {
 }
 
 /** Soft radial glow brightest in the upper clearing, darkening toward the leafy edges. */
-private fun DrawScope.drawSky() {
+internal fun DrawScope.drawSky() {
     drawRect(
         brush = Brush.radialGradient(
             colors = listOf(SkyGlow, SkyMid, SkyEdge),
@@ -72,8 +72,8 @@ private fun DrawScope.drawSky() {
 }
 
 /** Faint distant trunks fading into the mist -- pure background depth, no hard edges. */
-private fun DrawScope.drawMistyTreeLine() {
-    val baseY = size.height * 0.56f
+internal fun DrawScope.drawMistyTreeLine(baseYFraction: Float = 0.56f) {
+    val baseY = size.height * baseYFraction
     val trees = listOf(Triple(0.14f, 0.3f, 0.12f), Triple(0.32f, 0.22f, 0.09f), Triple(0.7f, 0.2f, 0.1f), Triple(0.86f, 0.3f, 0.11f))
     trees.forEach { (xFrac, topFrac, r) ->
         val x = size.width * xFrac
@@ -145,7 +145,7 @@ private fun DrawScope.drawBushHorizon() {
  * as foliage instead of flat bubbles. Reused for the canopy, the horizon bushes, and every corner
  * bush so the whole scene shares one consistent "leaf" look.
  */
-private fun DrawScope.drawLeafClump(center: Offset, radiusX: Float, radiusY: Float, base: Color, highlight: Color) {
+internal fun DrawScope.drawLeafClump(center: Offset, radiusX: Float, radiusY: Float, base: Color, highlight: Color) {
     drawOval(
         color = base,
         topLeft = Offset(center.x - radiusX, center.y - radiusY),
@@ -167,7 +167,7 @@ private fun DrawScope.drawLeafClump(center: Offset, radiusX: Float, radiusY: Flo
  * Compose Canvas Illustration skill's "reflect the coordinate space, not the rendered layer"
  * guidance -- so this is written once for both corners.
  */
-private fun DrawScope.drawArchingCanopy(directionX: Float) {
+internal fun DrawScope.drawArchingCanopy(directionX: Float) {
     val originX = if (directionX > 0) 0f else size.width
     val w = size.width
     val h = size.height
@@ -245,7 +245,7 @@ private fun DrawScope.drawLeafTrio(at: Offset, directionX: Float, leafSize: Floa
  * (and the two mid-edge clusters) by mirroring [directionX], the same pattern [drawArchingCanopy]
  * uses, instead of four separate hand-authored bushes.
  */
-private fun DrawScope.drawCornerBush(anchor: Offset, directionX: Float, scale: Float) {
+internal fun DrawScope.drawCornerBush(anchor: Offset, directionX: Float, scale: Float) {
     val unit = size.minDimension * 0.17f * scale
 
     data class Clump(val dx: Float, val dy: Float, val r: Float, val color: Color)
@@ -304,7 +304,7 @@ private fun DrawScope.drawVeinedBlade(
 }
 
 /** A single pointed grass tuft blade, used sparingly across the grass floor. */
-private fun DrawScope.drawSimpleBlade(base: Offset, directionX: Float, length: Float, width: Float, color: Color) {
+internal fun DrawScope.drawSimpleBlade(base: Offset, directionX: Float, length: Float, width: Float, color: Color) {
     val tipX = base.x + directionX * length * 0.15f
     val tipY = base.y - length
     val path = Path().apply {
@@ -317,7 +317,7 @@ private fun DrawScope.drawSimpleBlade(base: Offset, directionX: Float, length: F
 }
 
 /** A faceted rock -- a jittered polygon shaded light-to-dark top-to-bottom, with a soft ground shadow. */
-private fun DrawScope.drawRock(center: Offset, radius: Float) {
+internal fun DrawScope.drawRock(center: Offset, radius: Float) {
     drawOval(
         color = Color.Black.copy(alpha = 0.15f),
         topLeft = Offset(center.x - radius * 1.05f, center.y + radius * 0.55f),

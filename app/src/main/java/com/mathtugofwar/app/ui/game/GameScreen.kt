@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,7 +53,8 @@ import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.input.AnswerInputBuffer
 import com.mathtugofwar.app.ui.theme.FlagColor
-import com.mathtugofwar.app.ui.theme.JungleBackground
+import com.mathtugofwar.app.ui.theme.ForestDialog
+import com.mathtugofwar.app.ui.theme.GameBackground
 import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.HostTeamColor
@@ -179,7 +178,7 @@ fun GameScreen(
     val pullTowardMe = if (mySide == Side.HOST) matchState.pullCount else -matchState.pullCount
 
     Box(modifier = Modifier.fillMaxSize()) {
-        JungleBackground(modifier = Modifier.fillMaxSize())
+        GameBackground(modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -251,18 +250,18 @@ fun GameScreen(
     }
 
     if (showQuitConfirm) {
-        AlertDialog(
+        ForestDialog(
             onDismissRequest = { showQuitConfirm = false },
             title = { Text("Quit match?") },
             text = { Text("This will count as aborted.") },
             confirmButton = {
-                TextButton(
+                PlankButton(
                     onClick = { showQuitConfirm = false; onQuit() },
                     modifier = Modifier.testTag("quit-confirm-button"),
                 ) { Text("Quit") }
             },
             dismissButton = {
-                TextButton(
+                PlankButton(
                     onClick = { showQuitConfirm = false },
                     modifier = Modifier.testTag("quit-cancel-button"),
                 ) { Text("Cancel") }
@@ -331,10 +330,16 @@ private fun RopeScene(
             maxWidth.value * 0.5f,
             sceneHeight.value * ANCHOR_HEIGHT_FRACTION + sceneHeight.value * SAG_HEIGHT_FRACTION,
         )
-        // t=0 at the fixed left (my) anchor, t=1 at the fixed right (opponent) anchor; the flag
-        // sits centered when tied and slides toward whichever side is ahead.
+        // The rope itself is drawn all the way out to each trio's outer edge (the third critter),
+        // not just to the anchor each trio is centered on -- stopping at the anchor left a gap
+        // between the rope's end and the outermost critter's hands, as if that one weren't gripping
+        // it at all.
+        val ropeLeftAnchor = Offset(leftAnchor.x - TRIO_WIDTH.value / 2f, leftAnchor.y)
+        val ropeRightAnchor = Offset(rightAnchor.x + TRIO_WIDTH.value / 2f, rightAnchor.y)
+        // t=0 at the rope's left end, t=1 at its right end; the flag sits centered when tied and
+        // slides toward whichever side is ahead.
         val t = 0.5f - 0.5f * pullFraction
-        val flagPoint = quadraticBezier(t, leftAnchor, sagControl, rightAnchor)
+        val flagPoint = quadraticBezier(t, ropeLeftAnchor, sagControl, ropeRightAnchor)
         val flagSize = 28.dp
 
         Box(
@@ -344,11 +349,11 @@ private fun RopeScene(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val ropePath = Path().apply {
-                    moveTo(size.width * ANCHOR_WIDTH_FRACTION, size.height * ANCHOR_HEIGHT_FRACTION)
+                    moveTo(ropeLeftAnchor.x.dp.toPx(), size.height * ANCHOR_HEIGHT_FRACTION)
                     quadraticTo(
                         size.width * 0.5f,
                         size.height * ANCHOR_HEIGHT_FRACTION + size.height * SAG_HEIGHT_FRACTION,
-                        size.width * (1f - ANCHOR_WIDTH_FRACTION),
+                        ropeRightAnchor.x.dp.toPx(),
                         size.height * ANCHOR_HEIGHT_FRACTION,
                     )
                 }
