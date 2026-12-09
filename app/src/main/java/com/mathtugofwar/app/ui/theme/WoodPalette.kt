@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -25,7 +28,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Neckerchief color worn by the host's team. */
 val HostTeamColor = Color(0xFF3E7D44)
@@ -150,7 +157,12 @@ fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** A selectable wood card matching ".mini-roster" in screen-style.html. */
+/**
+ * A selectable wood card matching ".mini-roster" in screen-style.html. A selected card gets a
+ * gold border plus a small checkmark badge in its top-right corner (matching the reference
+ * mockup's selection indicator on both the animal grid and the difficulty cards), so selection
+ * reads clearly even at a glance, not just via the border color change.
+ */
 @Composable
 fun WoodCard(
     selected: Boolean,
@@ -171,6 +183,111 @@ fun WoodCard(
     ) {
         CompositionLocalProvider(LocalContentColor provides PlankText) {
             content()
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(GoldHighlight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("✓", color = WoodText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** A simple monitor glyph (screen + stand), used for the "Play vs Computer" action. */
+@Composable
+fun ComputerGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(0f, 0f),
+            size = Size(size.width, size.height * 0.68f),
+            style = Stroke(width = size.width * 0.11f),
+        )
+        drawRect(
+            color = color,
+            topLeft = Offset(size.width * 0.38f, size.height * 0.68f),
+            size = Size(size.width * 0.24f, size.height * 0.16f),
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width * 0.2f, size.height),
+            end = Offset(size.width * 0.8f, size.height),
+            strokeWidth = size.width * 0.1f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** A simple two-person glyph, used for the "Host Game" action. */
+@Composable
+fun PeopleGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val headRadius = size.minDimension * 0.15f
+        listOf(0.35f to 0f, 0.65f to 0.08f).forEach { (cx, dy) ->
+            val centerX = size.width * cx
+            drawCircle(color = color, radius = headRadius, center = Offset(centerX, size.height * (0.28f + dy)))
+            val body = Path().apply {
+                moveTo(centerX - headRadius * 1.3f, size.height * (0.95f + dy * 0.3f))
+                quadraticTo(centerX, size.height * (0.5f + dy), centerX + headRadius * 1.3f, size.height * (0.95f + dy * 0.3f))
+                close()
+            }
+            drawPath(body, color = color)
+        }
+    }
+}
+
+/** A simple "</>" code glyph, used for the "Join Game" action. */
+@Composable
+fun CodeGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val strokeWidth = size.width * 0.1f
+        val left = Path().apply {
+            moveTo(size.width * 0.38f, size.height * 0.2f)
+            lineTo(size.width * 0.08f, size.height * 0.5f)
+            lineTo(size.width * 0.38f, size.height * 0.8f)
+        }
+        val right = Path().apply {
+            moveTo(size.width * 0.62f, size.height * 0.2f)
+            lineTo(size.width * 0.92f, size.height * 0.5f)
+            lineTo(size.width * 0.62f, size.height * 0.8f)
+        }
+        drawPath(left, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+        drawPath(right, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+    }
+}
+
+/** A simple ascending bar-chart glyph, used for the "Stats" action. */
+@Composable
+fun ChartGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val barWidth = size.width * 0.22f
+        listOf(0.45f to 0f, 0.7f to 0.38f, 1f to 0.68f).forEach { (heightFrac, xFrac) ->
+            drawRect(
+                color = color,
+                topLeft = Offset(size.width * xFrac, size.height * (1f - heightFrac)),
+                size = Size(barWidth, size.height * heightFrac),
+            )
+        }
+    }
+}
+
+/** A simple settings-sliders glyph, used for the "Settings" action. */
+@Composable
+fun SlidersGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val rowYs = listOf(0.22f, 0.55f, 0.88f)
+        val knobXs = listOf(0.3f, 0.7f, 0.45f)
+        rowYs.forEachIndexed { index, yFrac ->
+            val y = size.height * yFrac
+            drawLine(color = color, start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = size.width * 0.08f, cap = StrokeCap.Round)
+            drawCircle(color = color, radius = size.width * 0.1f, center = Offset(size.width * knobXs[index], y))
         }
     }
 }
