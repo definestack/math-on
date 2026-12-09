@@ -9,40 +9,42 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
- * Fraction of the screen height where the clearing's grass floor begins in [GameBackground]. This
- * sits much higher than [JungleBackground]'s 0.6 horizon because `GameScreen`'s rope/critter scene
- * is itself vertically centered well up the screen (inside a flexible area above the equation
- * panel and keypad) -- reusing [JungleBackground] as-is left the critters standing on thin air,
- * with the grass only appearing far below their feet. Raising the horizon to roughly where that
- * scene actually sits puts the critters' feet right at the grass line instead.
+ * Fallback fraction of the screen height where the clearing's grass floor begins in
+ * [GameBackground], used only for the first frame before `GameScreen` has measured where its
+ * rope/critter scene actually lands (see [GameBackground]'s `groundTopFraction` parameter).
  */
-private const val GROUND_TOP_FRACTION = 0.4f
+private const val DEFAULT_GROUND_TOP_FRACTION = 0.4f
 
 /**
  * The backdrop for [com.mathtugofwar.app.ui.game.GameScreen] only: the same hand-drawn jungle-clearing
  * style as [JungleBackground] (shared leaf-clump/rock/canopy primitives, so it still reads as the
- * same forest), but with its grass floor raised up near the middle of the screen -- where the
- * tug-of-war trios are actually drawn -- instead of hugging the bottom edge. A short run of canopy
- * still arches in from the top, and a couple of ground-level tufts/rocks sit right under the rope's
- * fixed anchor points so each trio reads as planted on the clearing floor, not floating against sky.
+ * same forest), but with its grass floor raised to [groundTopFraction] -- wherever the tug-of-war
+ * trios actually render, as measured and passed down by `GameScreen` -- instead of hugging the
+ * bottom edge like [JungleBackground]'s fixed 0.6 horizon does. A fixed fraction here would only
+ * ever match one specific screen size/density/font-scale combination (it was tuned against one
+ * emulator and still looked right there, but left the critters floating above the horizon on a
+ * real device with different proportions); measuring the actual rendered position instead makes
+ * this correct on every device. A short run of canopy still arches in from the top, and a couple
+ * of ground-level tufts/rocks sit right under the rope's fixed anchor points so each trio reads as
+ * planted on the clearing floor, not floating against sky.
  */
 @Composable
-fun GameBackground(modifier: Modifier = Modifier) {
+fun GameBackground(modifier: Modifier = Modifier, groundTopFraction: Float = DEFAULT_GROUND_TOP_FRACTION) {
     Canvas(modifier = modifier) {
         drawSky()
-        drawMistyTreeLine(baseYFraction = GROUND_TOP_FRACTION * 0.9f)
-        drawClearingFloor()
+        drawMistyTreeLine(baseYFraction = groundTopFraction * 0.9f)
+        drawClearingFloor(groundTopFraction)
         drawArchingCanopy(directionX = 1f)
         drawArchingCanopy(directionX = -1f)
-        drawRock(center = Offset(size.width * 0.08f, size.height * (GROUND_TOP_FRACTION + 0.03f)), radius = size.minDimension * 0.045f)
-        drawRock(center = Offset(size.width * 0.9f, size.height * (GROUND_TOP_FRACTION + 0.045f)), radius = size.minDimension * 0.04f)
+        drawRock(center = Offset(size.width * 0.08f, size.height * (groundTopFraction + 0.03f)), radius = size.minDimension * 0.045f)
+        drawRock(center = Offset(size.width * 0.9f, size.height * (groundTopFraction + 0.045f)), radius = size.minDimension * 0.04f)
         drawCornerBush(anchor = Offset(0f, size.height), directionX = 1f, scale = 0.85f)
         drawCornerBush(anchor = Offset(size.width, size.height), directionX = -1f, scale = 0.8f)
     }
 }
 
 /**
- * The clearing's ground, raised to [GROUND_TOP_FRACTION]: a near/far grass gradient, a sunlit
+ * The clearing's ground, raised to [groundTopFraction]: a near/far grass gradient, a sunlit
  * patch, and a scatter of grass tufts -- the same elements [JungleBackground]'s floor uses, just
  * proportioned against the smaller strip of height below the new horizon instead of the bottom
  * 40%. Unlike [JungleBackground], no row of leaf clumps straddles the seam: a bush line sitting
@@ -51,8 +53,8 @@ fun GameBackground(modifier: Modifier = Modifier) {
  * horizon, with ground clearly extending past the critters on both sides, that sells "standing on
  * the ground" rather than "floating."
  */
-private fun DrawScope.drawClearingFloor() {
-    val groundTop = size.height * GROUND_TOP_FRACTION
+private fun DrawScope.drawClearingFloor(groundTopFraction: Float) {
+    val groundTop = size.height * groundTopFraction
     val groundHeight = size.height - groundTop
 
     drawRect(

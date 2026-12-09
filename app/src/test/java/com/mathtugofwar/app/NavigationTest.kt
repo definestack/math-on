@@ -40,20 +40,9 @@ class NavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun `the app shows the splash screen first, then advances to the Lobby on its own`() {
-        composeRule.mainClock.autoAdvance = false
+    fun `the app shows the Lobby immediately, with no splash screen first`() {
         composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
 
-        composeRule.onNodeWithTag("splash-screen").assertExists()
-        composeRule.onNodeWithText("Host Game").assertDoesNotExist()
-
-        // advanceTimeBy rounds down to whole 16ms frame steps, so a small buffer ensures the
-        // splash's frame-counting loop (which also only observes whole-frame boundaries) actually
-        // crosses the threshold rather than landing a few ms short of it.
-        composeRule.mainClock.advanceTimeBy(SPLASH_DURATION_MS + 100)
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("splash-screen").assertDoesNotExist()
         composeRule.onNodeWithText("Host Game").assertExists()
     }
 
@@ -74,9 +63,7 @@ class NavigationTest {
         guest.acceptConnection("host-endpoint")
         guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         // The guest player finishes picking too (start handshake: the host waits for this).
         guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
         composeRule.waitForIdle()
@@ -120,9 +107,7 @@ class NavigationTest {
         guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
@@ -307,9 +292,7 @@ class NavigationTest {
         repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
         // The guest's readiness for the previous match does not carry over to this one.
         composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
@@ -333,7 +316,6 @@ class NavigationTest {
         composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         // The guest never picks a tier itself -- only the host does, and the guest is notified.
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").assertDoesNotExist()
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
@@ -376,9 +358,7 @@ class NavigationTest {
         guest.acceptConnection("host-endpoint")
         guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.TIMBER}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
 
         assertEquals(
             GameMessage.DifficultyPick(Side.HOST, DifficultyTier.TIMBER),
@@ -401,7 +381,6 @@ class NavigationTest {
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.FOREST).encode())
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.FOREST.displayName}").assertExists()
@@ -419,7 +398,6 @@ class NavigationTest {
         composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
         composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Continue").performClick()
@@ -433,7 +411,6 @@ class NavigationTest {
         host.send(GameMessage.NewTeamRequest.encode())
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         // Must not still show Sprout from the previous match before the host re-picks.
@@ -536,9 +513,7 @@ class NavigationTest {
 
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
@@ -553,16 +528,12 @@ class NavigationTest {
         composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         winMatchByAnsweringOnKeypad()
 
         composeRule.onNodeWithText("Choose New Team").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.PENGUIN}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
@@ -640,9 +611,7 @@ class NavigationTest {
         composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), statsStore = statsStore) }
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("quit-button").performClick()
@@ -724,9 +693,7 @@ class NavigationTest {
         guest.acceptConnection("host-endpoint")
         guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
     }
 

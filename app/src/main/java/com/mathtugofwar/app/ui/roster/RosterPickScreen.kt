@@ -31,7 +31,6 @@ import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.HomeButton
-import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.WoodCard
 
 // Four columns (two rows of 4 and 3) rather than two: with two columns, four stacked card rows
@@ -61,13 +60,15 @@ private val CRITTER_BACKDROP = Color(0xFFD9D2C4)
 /**
  * Lets a player pick their critter from all seven [Animal]s.
  *
- * Selection is single-choice: tapping a card selects only that one, deselecting any previous
- * pick. "Confirm" is disabled until a pick is made, and calls [onPicked] with the selected
- * [Animal] when tapped. [onBack] is called from the Home button, returning to the main menu --
- * there is otherwise no way back from this screen.
+ * Tapping a card picks it immediately and calls [onPicked] -- there is no separate Confirm step,
+ * since a card tap already is the confirming action and a second tap on top of it was just an
+ * extra click. [onBack] is called from the Home button, returning to the main menu -- there is
+ * otherwise no way back from this screen.
  */
 @Composable
 fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
+    // Tracked only so a tapped card shows its selected (gold-border) state for the brief moment
+    // before onPicked navigates away, rather than for gating a Confirm button.
     var selected by remember { mutableStateOf<Animal?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -94,7 +95,10 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 WoodCard(
                                     selected = isSelected,
-                                    onClick = { selected = animal },
+                                    onClick = {
+                                        selected = animal
+                                        onPicked(animal)
+                                    },
                                     modifier = Modifier
                                         .size(CARD_SIZE)
                                         .testTag("roster-card-$animal"),
@@ -119,14 +123,6 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                         }
                     }
                 }
-            }
-
-            PlankButton(
-                onClick = { selected?.let(onPicked) },
-                enabled = selected != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Confirm")
             }
         }
         HomeButton(

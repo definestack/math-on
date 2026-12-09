@@ -328,3 +328,91 @@ fun SlidersGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
         }
     }
 }
+
+/** A simple trophy-cup glyph (bowl, two handles, stem, base), used for the Stats screen's Wins card. */
+@Composable
+fun TrophyGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val cupWidth = size.width * 0.56f
+        val cupLeft = (size.width - cupWidth) / 2f
+        val cupHeight = size.height * 0.5f
+        val cup = Path().apply {
+            moveTo(cupLeft, 0f)
+            lineTo(cupLeft + cupWidth, 0f)
+            lineTo(cupLeft + cupWidth * 0.7f, cupHeight)
+            lineTo(cupLeft + cupWidth * 0.3f, cupHeight)
+            close()
+        }
+        drawPath(cup, color = color)
+        val handleStroke = size.width * 0.09f
+        drawArc(
+            color = color,
+            startAngle = 90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(cupLeft - cupWidth * 0.32f, size.height * 0.02f),
+            size = Size(cupWidth * 0.32f, size.height * 0.3f),
+            style = Stroke(width = handleStroke),
+        )
+        drawArc(
+            color = color,
+            startAngle = -90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(cupLeft + cupWidth, size.height * 0.02f),
+            size = Size(cupWidth * 0.32f, size.height * 0.3f),
+            style = Stroke(width = handleStroke),
+        )
+        drawRect(
+            color = color,
+            topLeft = Offset(size.width * 0.44f, cupHeight),
+            size = Size(size.width * 0.12f, size.height * 0.22f),
+        )
+        drawRect(
+            color = color,
+            topLeft = Offset(size.width * 0.26f, size.height * 0.86f),
+            size = Size(size.width * 0.48f, size.height * 0.14f),
+        )
+    }
+}
+
+/** A circled-X "miss" glyph, used for the Stats screen's Losses card. */
+@Composable
+fun MissGlyph(modifier: Modifier = Modifier, color: Color = PlankText) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val strokeWidth = size.width * 0.1f
+        drawCircle(color = color, radius = size.minDimension * 0.46f, style = Stroke(width = strokeWidth))
+        val inset = size.width * 0.28f
+        drawLine(
+            color = color,
+            start = Offset(inset, inset),
+            end = Offset(size.width - inset, size.height - inset),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(size.width - inset, inset),
+            end = Offset(inset, size.height - inset),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** A small pennant-on-a-pole glyph, used for the Stats screen's Aborted card. */
+@Composable
+fun SmallFlagGlyph(modifier: Modifier = Modifier, poleColor: Color = PlankText, flagColor: Color = FlagColor) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val poleX = size.width * 0.16f
+        val poleWidth = size.width * 0.12f
+        drawRect(color = poleColor, topLeft = Offset(poleX, 0f), size = Size(poleWidth, size.height))
+        val pennant = Path().apply {
+            moveTo(poleX + poleWidth, size.height * 0.05f)
+            lineTo(size.width * 0.95f, size.height * 0.3f)
+            lineTo(poleX + poleWidth, size.height * 0.55f)
+            close()
+        }
+        drawPath(pennant, color = flagColor)
+    }
+}

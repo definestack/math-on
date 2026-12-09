@@ -1,7 +1,5 @@
 package com.mathtugofwar.app.ui.roster
 
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,12 +31,11 @@ class RosterPickScreenTest {
     }
 
     @Test
-    fun `confirm is disabled until a pick is made, then invokes onPicked with that animal`() {
+    fun `tapping a card invokes onPicked with that animal immediately, with no separate Confirm step`() {
         var picked: Animal? = null
         composeRule.setContent { RosterPickScreen(onPicked = { picked = it }) }
-        composeRule.onNodeWithText("Confirm").assertIsNotEnabled()
+        composeRule.onNodeWithText("Confirm").assertDoesNotExist()
         composeRule.onNodeWithTag("roster-card-${Animal.KOALA}").performClick()
-        composeRule.onNodeWithText("Confirm").assertIsEnabled().performClick()
         assertEquals(Animal.KOALA, picked)
     }
 

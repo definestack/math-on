@@ -18,6 +18,12 @@ data class MatchStats(
     val vsComputer: OpponentRecord = OpponentRecord(),
 )
 
+/** Total games tallied in [this] record, across all three outcomes. */
+val OpponentRecord.total: Int get() = wins + losses + aborted
+
+/** [count] as a whole-number percentage of [this] record's [total], or 0 when no games are tallied. */
+fun OpponentRecord.percentOf(count: Int): Int = if (total == 0) 0 else Math.round(count * 100f / total)
+
 /** [this] with one more [outcome] tallied. */
 fun OpponentRecord.withOutcome(outcome: MatchOutcome): OpponentRecord = when (outcome) {
     MatchOutcome.WIN -> copy(wins = wins + 1)
