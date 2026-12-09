@@ -27,9 +27,6 @@ private val BushMid = Color(0xFF3E7D44)
 private val BushBright = Color(0xFF6FAE4C)
 private val BushHighlight = Color(0xFFA7D65A)
 private val VeinHighlight = Color(0xFFD4EC8E)
-private val TrunkColor = Color(0xFF8A5A2F)
-private val TrunkShadow = Color(0xFF6B4423)
-private val TrunkHighlight = Color(0xFFB07A45)
 private val VineColor = Color(0xFF3E7D44)
 private val RockColor = Color(0xFFADAFA6)
 private val RockShadow = Color(0xFF787C72)
@@ -165,24 +162,15 @@ private fun DrawScope.drawLeafClump(center: Offset, radiusX: Float, radiusY: Flo
 }
 
 /**
- * One side of the arching canopy: a solid tapered trunk rising from the corner, a cluster of
- * shaded leaf clumps draping across the top edge, and a couple of curling vines. Mirrored for the
- * opposite corner via [directionX] -- see the Compose Canvas Illustration skill's "reflect the
- * coordinate space, not the rendered layer" guidance -- so this is written once for both corners.
+ * One side of the arching canopy: a cluster of shaded leaf clumps draping across the top edge,
+ * and a couple of curling vines. Mirrored for the opposite corner via [directionX] -- see the
+ * Compose Canvas Illustration skill's "reflect the coordinate space, not the rendered layer"
+ * guidance -- so this is written once for both corners.
  */
 private fun DrawScope.drawArchingCanopy(directionX: Float) {
     val originX = if (directionX > 0) 0f else size.width
     val w = size.width
     val h = size.height
-
-    drawTaperedTrunk(
-        base = Offset(originX + directionX * w * 0.015f, h * 0.44f),
-        control = Offset(originX + directionX * w * 0.1f, h * 0.22f),
-        tip = Offset(originX + directionX * w * 0.15f, h * 0.01f),
-        baseWidth = w * 0.05f,
-        tipWidth = w * 0.022f,
-        directionX = directionX,
-    )
 
     data class Clump(val dx: Float, val dy: Float, val rx: Float, val ry: Float, val color: Color)
     val clumps = listOf(
@@ -212,32 +200,6 @@ private fun DrawScope.drawArchingCanopy(directionX: Float) {
 
     drawCurlyVine(start = Offset(originX + directionX * w * 0.3f, h * 0.1f), directionX = directionX, length = h * 0.18f, radius = w * 0.028f)
     drawCurlyVine(start = Offset(originX + directionX * w * 0.2f, h * 0.15f), directionX = directionX, length = h * 0.13f, radius = w * 0.02f)
-}
-
-/**
- * A solid trunk that tapers from [baseWidth] to [tipWidth] along the same curve both edges share,
- * plus a lighter highlight stripe and a darker shadow stripe offset to either side -- a flat
- * stroke reads as a vine, not a tree, so the trunk needs real width and two-tone bark shading.
- */
-private fun DrawScope.drawTaperedTrunk(
-    base: Offset,
-    control: Offset,
-    tip: Offset,
-    baseWidth: Float,
-    tipWidth: Float,
-    directionX: Float,
-) {
-    val midWidth = (baseWidth + tipWidth) / 2f
-    fun trunkShape(edgeWidth: Float, xOffset: Float): Path = Path().apply {
-        moveTo(base.x - baseWidth / 2f + xOffset, base.y)
-        quadraticTo(control.x - midWidth / 2f + xOffset, control.y, tip.x - tipWidth / 2f + xOffset, tip.y)
-        lineTo(tip.x + tipWidth / 2f + xOffset, tip.y)
-        quadraticTo(control.x + midWidth / 2f + xOffset, control.y, base.x + baseWidth / 2f + xOffset, base.y)
-        close()
-    }
-    drawPath(trunkShape(baseWidth, 0f), color = TrunkColor)
-    drawPath(trunkShape(midWidth * 0.3f, directionX * baseWidth * 0.08f), color = TrunkHighlight.copy(alpha = 0.6f))
-    drawPath(trunkShape(midWidth * 0.3f, -directionX * baseWidth * 0.12f), color = TrunkShadow.copy(alpha = 0.45f))
 }
 
 /**
