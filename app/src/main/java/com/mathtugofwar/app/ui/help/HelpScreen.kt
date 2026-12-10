@@ -44,8 +44,16 @@ fun HelpScreen(onHome: () -> Unit = {}) {
         ) {
             Text("How to Play", style = MaterialTheme.typography.headlineSmall)
 
-            WoodenPlank(modifier = Modifier.fillMaxWidth(), cornerRadius = 10.dp, elevation = 3.dp, seed = 30) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WoodenPlank(
+                modifier = Modifier.fillMaxWidth().testTag("help-vs-computer-card"),
+                cornerRadius = 10.dp,
+                elevation = 3.dp,
+                seed = 30,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text("Playing vs Computer", color = PlankText, fontWeight = FontWeight.Bold)
                     Text(
                         "Pick your animal and a difficulty, then answer equations as fast as you " +
@@ -56,8 +64,16 @@ fun HelpScreen(onHome: () -> Unit = {}) {
                 }
             }
 
-            WoodenPlank(modifier = Modifier.fillMaxWidth(), cornerRadius = 10.dp, elevation = 3.dp, seed = 31) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WoodenPlank(
+                modifier = Modifier.fillMaxWidth().testTag("help-vs-friend-card"),
+                cornerRadius = 10.dp,
+                elevation = 3.dp,
+                seed = 31,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text("Playing with a Friend", color = PlankText, fontWeight = FontWeight.Bold)
                     Text("1. Get both phones close together, with Bluetooth and Wi-Fi turned on.", color = PlankText)
                     Text("2. One player taps \"Host Game\", the other taps \"Join Game\".", color = PlankText)

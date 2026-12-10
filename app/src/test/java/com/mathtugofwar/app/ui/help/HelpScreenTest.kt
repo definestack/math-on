@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,23 @@ class HelpScreenTest {
             "One player taps \"Host Game\", the other taps \"Join Game\".",
             substring = true,
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `section text is padded away from the plank's edges`() {
+        composeRule.setContent { HelpScreen() }
+
+        val cardBounds = composeRule.onNodeWithTag("help-vs-computer-card").fetchSemanticsNode().boundsInRoot
+        val headingBounds = composeRule.onNodeWithText("Playing vs Computer").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "heading should start right of the card's left edge, not flush against it",
+            headingBounds.left > cardBounds.left,
+        )
+        assertTrue(
+            "heading should start below the card's top edge, not flush against it",
+            headingBounds.top > cardBounds.top,
+        )
     }
 
     @Test
