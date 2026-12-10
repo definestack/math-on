@@ -62,12 +62,12 @@ import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.HostTeamColor
 import com.mathtugofwar.app.ui.theme.PlankButton
-import com.mathtugofwar.app.ui.theme.PlankDark
-import com.mathtugofwar.app.ui.theme.PlankLight
 import com.mathtugofwar.app.ui.theme.PlankPanel
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.PoleColor
 import com.mathtugofwar.app.ui.theme.RopeColor
+import com.mathtugofwar.app.ui.theme.WoodenPlankStyle
+import com.mathtugofwar.app.ui.theme.tinted
 
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
@@ -490,8 +490,7 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
-                accentTop = HostTeamColor,
-                accentBottom = HostTeamColor,
+                plankStyle = WoodenPlankStyle.Default.tinted(HostTeamColor),
                 enabled = enabled,
                 onClick = onSubmit,
             )
@@ -503,16 +502,14 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
 private fun RowScope.KeypadKey(
     label: String,
     tag: String,
-    accentTop: Color = PlankLight,
-    accentBottom: Color = PlankDark,
+    plankStyle: WoodenPlankStyle = WoodenPlankStyle.Default,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     PlankButton(
         onClick = onClick,
         enabled = enabled,
-        accentTop = accentTop,
-        accentBottom = accentBottom,
+        plankStyle = plankStyle,
         modifier = Modifier
             .weight(1f)
             .height(KEY_HEIGHT)

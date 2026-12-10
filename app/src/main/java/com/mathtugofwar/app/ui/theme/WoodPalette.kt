@@ -2,7 +2,6 @@ package com.mathtugofwar.app.ui.theme
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -42,7 +40,6 @@ val HostTeamColor = Color(0xFF3E7D44)
 /** Neckerchief color worn by the guest's team. */
 val GuestTeamColor = Color(0xFFD99A2B)
 
-val PlankLight = Color(0xFFB07A45)
 val PlankDark = Color(0xFF7A4E26)
 val PlankText = Color(0xFFFFF4DF)
 val RopeColor = Color(0xFFC9A066)
@@ -51,9 +48,6 @@ val FlagColor = Color(0xFFD94A3A)
 
 /** Selected-card glow, from screen-style.html's ".mini-roster" selected state. */
 val GoldHighlight = Color(0xFFFFD966)
-
-/** WoodCard fill, from screen-style.html's ".mini-roster" background. */
-val CardWood = Color(0xFF8A5A2F)
 
 /** Dark text color used on light surfaces (e.g. Parchment). */
 val WoodText = Color(0xFF3A2410)
@@ -76,9 +70,7 @@ fun PlankPanel(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Brush.verticalGradient(listOf(PlankLight, PlankDark)))
-            .border(2.dp, PlankDark, RoundedCornerShape(8.dp))
+            .woodenPlank(cornerRadius = 8.dp, elevation = 3.dp, seed = 101)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -94,8 +86,8 @@ fun PlankButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    accentTop: Color = PlankLight,
-    accentBottom: Color = PlankDark,
+    plankStyle: WoodenPlankStyle = WoodenPlankStyle.Default,
+    seed: Int = 7,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -111,12 +103,12 @@ fun PlankButton(
             disabledContentColor = PlankText.copy(alpha = alpha),
         ),
         contentPadding = contentPadding,
-        modifier = modifier
-            .background(
-                brush = Brush.verticalGradient(listOf(accentTop.copy(alpha = alpha), accentBottom.copy(alpha = alpha))),
-                shape = RoundedCornerShape(8.dp),
-            )
-            .border(2.dp, PoleColor.copy(alpha = alpha), RoundedCornerShape(8.dp)),
+        modifier = modifier.woodenPlank(
+            cornerRadius = 8.dp,
+            elevation = 3.dp,
+            plankStyle = if (enabled) plankStyle else plankStyle.withAlpha(alpha),
+            seed = seed,
+        ),
         content = content,
     )
 }
@@ -165,11 +157,16 @@ fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * This app's stand-in for Material3's [AlertDialog]: same wood-card look as [WoodCard] (flat
- * [CardWood] fill, [PoleColor] border, cream [PlankText]) instead of the stock dialog's plain
- * white Material card, which looks out of place popping up over every other plank/wood-styled
- * screen. Callers supply their own [PlankButton]s for `confirmButton`/`dismissButton` so dialog
- * actions match the rest of the app's buttons too, rather than stock [TextButton]s.
+ * This app's stand-in for Material3's [AlertDialog]: a wood-toned card (matching
+ * [WoodenPlankStyle.Default]'s mid tone) instead of the stock dialog's plain white Material card,
+ * which looks out of place popping up over every other plank/wood-styled screen. Callers supply
+ * their own [PlankButton]s for `confirmButton`/`dismissButton` so dialog actions match the rest of
+ * the app's buttons too, rather than stock [TextButton]s.
+ *
+ * Unlike [PlankButton]/[PlankPanel]/[WoodCard], this stays a flat fill rather than the full grained
+ * [Modifier.woodenPlank] texture: Material3's [AlertDialog] owns its Surface's background paint
+ * internally, so a custom [androidx.compose.ui.draw.drawBehind] passed via `modifier` would be
+ * composited underneath it and never show.
  */
 @Composable
 fun ForestDialog(
@@ -188,7 +185,7 @@ fun ForestDialog(
         text = text,
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        containerColor = CardWood,
+        containerColor = WoodenPlankStyle.Default.baseColor,
         titleContentColor = PlankText,
         textContentColor = PlankText,
     )
@@ -205,16 +202,15 @@ fun WoodCard(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    seed: Int = 1,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val borderWidth = if (selected) 3.dp else 2.dp
-    val borderColor = if (selected) GoldHighlight else PoleColor
+    val borderColor = if (selected) GoldHighlight else null
     Box(
         modifier = modifier
             .selectable(selected = selected, onClick = onClick)
-            .clip(RoundedCornerShape(10.dp))
-            .background(CardWood)
-            .border(borderWidth, borderColor, RoundedCornerShape(10.dp))
+            .woodenPlank(cornerRadius = 10.dp, elevation = 3.dp, seed = seed, borderWidth = borderWidth, borderColor = borderColor)
             .padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,8 +1,6 @@
 package com.mathtugofwar.app.ui.stats
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,7 +37,6 @@ import com.mathtugofwar.app.stats.percentOf
 import com.mathtugofwar.app.stats.recordFor
 import com.mathtugofwar.app.stats.total
 import com.mathtugofwar.app.ui.theme.BushBright
-import com.mathtugofwar.app.ui.theme.CardWood
 import com.mathtugofwar.app.ui.theme.ChartGlyph
 import com.mathtugofwar.app.ui.theme.ComputerGlyph
 import com.mathtugofwar.app.ui.theme.HomeButton
@@ -55,6 +50,7 @@ import com.mathtugofwar.app.ui.theme.SmallFlagGlyph
 import com.mathtugofwar.app.ui.theme.TrophyGlyph
 import com.mathtugofwar.app.ui.theme.WoodCard
 import com.mathtugofwar.app.ui.theme.WoodText
+import com.mathtugofwar.app.ui.theme.WoodenPlank
 
 /**
  * Shows locally tracked match stats as a set of wood-plank cards hanging by rope from a branch,
@@ -85,6 +81,7 @@ fun StatsScreen(stats: MatchStats, onBack: () -> Unit) {
                 HangingCard(
                     selected = selected == OpponentKind.HUMAN,
                     onClick = { selected = OpponentKind.HUMAN },
+                    seed = 5,
                     modifier = Modifier.weight(1f).testTag("stats-tab-human"),
                 ) {
                     PeopleGlyph(color = PlankText)
@@ -93,6 +90,7 @@ fun StatsScreen(stats: MatchStats, onBack: () -> Unit) {
                 HangingCard(
                     selected = selected == OpponentKind.COMPUTER,
                     onClick = { selected = OpponentKind.COMPUTER },
+                    seed = 6,
                     modifier = Modifier.weight(1f).testTag("stats-tab-computer"),
                 ) {
                     ComputerGlyph(color = PlankText)
@@ -100,21 +98,21 @@ fun StatsScreen(stats: MatchStats, onBack: () -> Unit) {
                 }
             }
             CardRow {
-                HangingCard(modifier = Modifier.weight(1f).testTag("stats-wins")) {
+                HangingCard(seed = 1, modifier = Modifier.weight(1f).testTag("stats-wins")) {
                     TrophyGlyph(color = PlankText)
                     StatLabelAndValue("Wins", "${record.percentOf(record.wins)}%")
                 }
-                HangingCard(modifier = Modifier.weight(1f).testTag("stats-losses")) {
+                HangingCard(seed = 2, modifier = Modifier.weight(1f).testTag("stats-losses")) {
                     MissGlyph(color = PlankText)
                     StatLabelAndValue("Losses", "${record.percentOf(record.losses)}%")
                 }
             }
             CardRow {
-                HangingCard(modifier = Modifier.weight(1f).testTag("stats-aborted")) {
+                HangingCard(seed = 3, modifier = Modifier.weight(1f).testTag("stats-aborted")) {
                     SmallFlagGlyph(poleColor = PlankText)
                     StatLabelAndValue("Aborted", "${record.percentOf(record.aborted)}%")
                 }
-                HangingCard(modifier = Modifier.weight(1f).testTag("stats-total")) {
+                HangingCard(seed = 4, modifier = Modifier.weight(1f).testTag("stats-total")) {
                     ChartGlyph(color = PlankText)
                     StatLabelAndValue("Total Games", "${record.total}")
                 }
@@ -158,6 +156,7 @@ private val ROPE_ZONE_HEIGHT = 22.dp
 private fun HangingCard(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
+    seed: Int = 1,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -185,16 +184,9 @@ private fun HangingCard(
             )
         }
         if (onClick != null) {
-            WoodCard(selected = selected, onClick = onClick, modifier = Modifier.fillMaxWidth(), content = cardContent)
+            WoodCard(selected = selected, onClick = onClick, seed = seed, modifier = Modifier.fillMaxWidth(), content = cardContent)
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(CardWood)
-                    .border(2.dp, PoleColor, RoundedCornerShape(10.dp)),
-                content = cardContent,
-            )
+            WoodenPlank(modifier = Modifier.fillMaxWidth(), cornerRadius = 10.dp, elevation = 3.dp, seed = seed, content = cardContent)
         }
     }
 }
