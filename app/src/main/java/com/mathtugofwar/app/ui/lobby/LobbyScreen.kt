@@ -1,15 +1,22 @@
 package com.mathtugofwar.app.ui.lobby
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,16 +26,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.ConnectionTransport
 import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
+import com.mathtugofwar.app.net.OutgoingConnectionGate
+import com.mathtugofwar.app.net.OutgoingConnectionState
+import com.mathtugofwar.app.ui.theme.ChartGlyph
+import com.mathtugofwar.app.ui.theme.CodeGlyph
+import com.mathtugofwar.app.ui.theme.ComputerGlyph
+import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
+import com.mathtugofwar.app.ui.theme.ForestDialog
+import com.mathtugofwar.app.ui.theme.JungleBackground
+import com.mathtugofwar.app.ui.theme.PeopleGlyph
+import com.mathtugofwar.app.ui.theme.PlankButton
+import com.mathtugofwar.app.ui.theme.PlankPanel
+import com.mathtugofwar.app.ui.theme.SlidersGlyph
 
 private const val PERMISSION_DENIED_MESSAGE =
     "To find your friend's phone, please allow the Nearby devices (or Location) permission, then " +
-        "try again. If you aren't asked again, turn it on in Settings > Apps > Math Tug-of-War > " +
+        "try again. If you aren't asked again, turn it on in Settings > Apps > Math-On > " +
         "Permissions."
 
 private const val START_FAILED_MESSAGE =
@@ -67,12 +89,28 @@ private const val START_FAILED_MESSAGE =
  * [onConnected] fires at most once per screen instance, the first time
  * [ConnectionTransport.connectionStatus] reports [ConnectionStatus.CONNECTED] after a role has
  * been chosen.
+ *
+ * Both directions of pairing now go through an explicit two-step confirmation showing Nearby's
+ * `authenticationDigits` -- a code tied to the specific handshake, identical on both sides, so a
+ * stranger or a spoofed name shows a mismatched code: the host's existing "Connection request"
+ * dialog ([IncomingConnectionGate]) and a mirrored one for the device tapping a discovered row
+ * ([OutgoingConnectionGate]). Neither side completes a connection on a single tap any more.
+ *
+ * [onPlayComputer] is "Play vs Computer": unlike Host/Join, it never touches [transport] or
+ * [requestPermissions] at all -- solo mode needs no pairing, so there is nothing to start here.
+ *
+ * [onViewStats] opens the Stats screen, and [onOpenSettings] opens the Settings screen (to set the
+ * player's own username). Like [onViewStats], [onOpenSettings] is always enabled, even
+ * mid-attempt -- the player can change their name without backing out of a pairing attempt.
  */
 @Composable
 fun LobbyScreen(
     transport: ConnectionTransport,
     localDisplayName: String? = null,
     requestPermissions: (onResult: (granted: Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
+    onPlayComputer: () -> Unit = {},
+    onViewStats: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onConnected: (isHost: Boolean) -> Unit,
 ) {
     var isHost by remember { mutableStateOf<Boolean?>(null) }
@@ -90,6 +128,13 @@ fun LobbyScreen(
         if (currentGate == null) pendingState = IncomingConnectionState.Idle
         currentGate?.state?.collect { pendingState = it }
     }
+
+    // The discoverer side's mirror of `gate`/`pendingState`: unlike the host's gate, it needs no
+    // lazy construction (there's no startHosting-style role commitment to guard), so one is kept
+    // for the whole screen instance and reset, like everything else, in endAttempt.
+    val outgoingGate = remember(transport) { OutgoingConnectionGate(transport) }
+    var outgoingPendingState by remember { mutableStateOf<OutgoingConnectionState>(OutgoingConnectionState.Idle) }
+    LaunchedEffect(outgoingGate) { outgoingGate.state.collect { outgoingPendingState = it } }
 
     val connectionStatus by produceState(initialValue = ConnectionStatus.DISCONNECTED, transport) {
         transport.connectionStatus().collect { value = it }
@@ -109,6 +154,7 @@ fun LobbyScreen(
         attempt++
         isHost = null
         gate = null
+        outgoingPendingState = OutgoingConnectionState.Idle
         discoveredEndpoints.clear()
         errorMessage = message
         transport.disconnect()
@@ -124,69 +170,103 @@ fun LobbyScreen(
         }
     }
 
-    Column(modifier = Modifier.padding(16.dp)) {
-        localDisplayName?.let { name ->
-            Text(
-                text = "You are: $name",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        val canPickRole = isHost == null && !awaitingPermission
-        Button(
-            onClick = {
-                startWithPermissions { thisAttempt ->
-                    isHost = true
-                    gate = IncomingConnectionGate(transport, onStartFailed = {
-                        if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
-                    })
-                }
-            },
-            enabled = canPickRole,
-            modifier = Modifier.fillMaxWidth(),
+    Box(modifier = Modifier.fillMaxSize()) {
+        JungleBackground(modifier = Modifier.fillMaxSize())
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Text("Host Game")
-        }
-        Button(
-            onClick = {
-                startWithPermissions { thisAttempt ->
-                    isHost = false
-                    transport.startDiscovery(
-                        onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
-                    ) { endpointId, endpointName ->
-                        if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
+            localDisplayName?.let { name ->
+                PlankPanel {
+                    Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            val canPickRole = isHost == null && !awaitingPermission
+            // Primary actions (start a match) grouped in one row, each as an icon-over-label
+            // button, mirroring the reference mockup's icon row -- the secondary actions (Stats,
+            // Settings) get their own, smaller row below instead of all five looking identical.
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PlankButton(
+                    onClick = onPlayComputer,
+                    enabled = canPickRole,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    LobbyActionContent(icon = { ComputerGlyph() }, label = "Play vs Computer")
+                }
+                PlankButton(
+                    onClick = {
+                        startWithPermissions { thisAttempt ->
+                            isHost = true
+                            gate = IncomingConnectionGate(transport, onStartFailed = {
+                                if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
+                            })
+                        }
+                    },
+                    enabled = canPickRole,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    LobbyActionContent(icon = { PeopleGlyph() }, label = "Host Game")
+                }
+                PlankButton(
+                    onClick = {
+                        startWithPermissions { thisAttempt ->
+                            isHost = false
+                            transport.startDiscovery(
+                                onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
+                            ) { endpointId, endpointName ->
+                                if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
+                            }
+                        }
+                    },
+                    enabled = canPickRole,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    LobbyActionContent(icon = { CodeGlyph() }, label = "Join Game")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PlankButton(onClick = onViewStats, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    LobbyActionContent(icon = { ChartGlyph() }, label = "Stats")
+                }
+                PlankButton(onClick = onOpenSettings, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    LobbyActionContent(icon = { SlidersGlyph() }, label = "Settings")
+                }
+            }
+
+            if (isHost != null) {
+                PlankButton(
+                    onClick = { endAttempt(message = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Back")
+                }
+            }
+
+            errorMessage?.let { message ->
+                PlankPanel {
+                    Text(text = message, color = ErrorTextOnWood)
+                }
+            }
+
+            if (isHost == false) {
+                discoveredEndpoints.forEach { (endpointId, endpointName) ->
+                    PlankButton(
+                        onClick = { outgoingGate.request(endpointId, endpointName) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(endpointName)
                     }
                 }
-            },
-            enabled = canPickRole,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Join Game")
-        }
-
-        if (isHost != null) {
-            OutlinedButton(onClick = { endAttempt(message = null) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Back")
-            }
-        }
-
-        errorMessage?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
-
-        if (isHost == false) {
-            discoveredEndpoints.forEach { (endpointId, endpointName) ->
-                Text(
-                    text = endpointName,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .clickable { transport.acceptConnection(endpointId) },
-                )
             }
         }
     }
@@ -194,12 +274,46 @@ fun LobbyScreen(
     val pending = pendingState as? IncomingConnectionState.Pending
     val currentGate = gate
     if (pending != null && currentGate != null) {
-        AlertDialog(
+        ForestDialog(
             onDismissRequest = { currentGate.reject() },
             title = { Text("Connection request") },
-            text = { Text(pending.endpointName) },
-            confirmButton = { TextButton(onClick = { currentGate.accept() }) { Text("Connect") } },
-            dismissButton = { TextButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
+            text = { AuthenticationCodeDialogText(pending.endpointName, pending.authenticationDigits) },
+            confirmButton = { PlankButton(onClick = { currentGate.accept() }) { Text("Connect") } },
+            dismissButton = { PlankButton(onClick = { currentGate.reject() }) { Text("Cancel") } },
         )
+    }
+
+    val outgoingPending = outgoingPendingState as? OutgoingConnectionState.Pending
+    if (outgoingPending != null) {
+        ForestDialog(
+            onDismissRequest = { outgoingGate.reject() },
+            title = { Text("Connection request") },
+            text = { AuthenticationCodeDialogText(outgoingPending.endpointName, outgoingPending.authenticationDigits) },
+            confirmButton = { PlankButton(onClick = { outgoingGate.confirm() }) { Text("Connect") } },
+            dismissButton = { PlankButton(onClick = { outgoingGate.reject() }) { Text("Cancel") } },
+        )
+    }
+}
+
+/**
+ * Shared body for both the host's and the discoverer's connection-request dialogs: the friend's
+ * name on its own line (kept as its own [Text] node, rather than folded into one string, so a
+ * test can assert on it exactly) plus the authentication code to confirm against their screen.
+ */
+@Composable
+private fun AuthenticationCodeDialogText(endpointName: String, authenticationDigits: String) {
+    Column {
+        Text(endpointName)
+        Text("Code: $authenticationDigits")
+        Text("Make sure it matches your friend's screen.")
+    }
+}
+
+/** An icon stacked above its label, used for every action button in [LobbyScreen]'s two rows. */
+@Composable
+private fun LobbyActionContent(icon: @Composable () -> Unit, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        icon()
+        Text(label, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
     }
 }

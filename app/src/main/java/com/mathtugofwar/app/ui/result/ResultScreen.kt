@@ -3,14 +3,20 @@ package com.mathtugofwar.app.ui.result
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,10 +30,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.EyeStyle
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.ui.critter.Critter
+import com.mathtugofwar.app.ui.theme.JungleBackground
+import com.mathtugofwar.app.ui.theme.HomeButton
+import com.mathtugofwar.app.ui.theme.PlankButton
 
 /** Neckerchief color for the celebrating/consoling trio shown on the result screen. */
 private val RESULT_TEAM_COLOR = Color(0xFFD99A2B)
@@ -38,6 +45,9 @@ private val CRITTER_SIZE = 72.dp
  * Shown after a match ends. [didWin] decides which of two fixed copy decks, button labels, and
  * celebration details (confetti, trophy, star-eyed critters) are shown; [teamName] and [animal]
  * fill in the banner/subtext templates.
+ *
+ * [onHome] is this screen's Home button (there was previously no way back to the Lobby from here
+ * except "Play Again"/"Choose New Team", both of which stay inside a match flow).
  */
 @Composable
 fun ResultScreen(
@@ -46,58 +56,67 @@ fun ResultScreen(
     animal: Animal,
     onPlayAgain: () -> Unit,
     onChooseNewTeam: () -> Unit,
+    onHome: () -> Unit = {},
 ) {
     val species = animal.name.lowercase().replaceFirstChar { it.uppercaseChar() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (didWin) {
-            Text("🏆", fontSize = 48.sp)
-            Confetti()
-        }
-
-        Text(
-            text = if (didWin) {
-                "🎉 Team $teamName Wins! 🎉"
-            } else {
-                "Good game! So close, Team $teamName"
-            },
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = if (didWin) {
-                "$species squad pulled it all the way across!"
-            } else {
-                "$species squad put up a real fight — rematch?"
-            },
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
-        )
-
-        CelebratingTrio(animal = animal, didWin = didWin)
-
-        Button(
-            onClick = onPlayAgain,
+    Box(modifier = Modifier.fillMaxSize()) {
+        JungleBackground(modifier = Modifier.fillMaxSize())
+        Column(
             modifier = Modifier
-                .padding(top = 24.dp)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(if (didWin) "Play Again" else "Rematch")
+            if (didWin) {
+                Text("🏆", fontSize = 48.sp)
+                Confetti()
+            }
+
+            Text(
+                text = if (didWin) {
+                    "🎉 Team $teamName Wins! 🎉"
+                } else {
+                    "Good game! So close, Team $teamName"
+                },
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = if (didWin) {
+                    "$species squad pulled it all the way across!"
+                } else {
+                    "$species squad put up a real fight — rematch?"
+                },
+                textAlign = TextAlign.Center,
+            )
+
+            CelebratingTrio(animal = animal, didWin = didWin)
+
+            PlankButton(
+                onClick = onPlayAgain,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (didWin) "Play Again" else "Rematch")
+            }
+            PlankButton(
+                onClick = onChooseNewTeam,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Choose New Team")
+            }
         }
-        Button(
-            onClick = onChooseNewTeam,
+        HomeButton(
+            onClick = onHome,
             modifier = Modifier
-                .padding(top = 8.dp)
-                .fillMaxWidth(),
-        ) {
-            Text("Choose New Team")
-        }
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .testTag("home-button"),
+        )
     }
 }
 
@@ -105,25 +124,26 @@ fun ResultScreen(
 @Composable
 private fun CelebratingTrio(animal: Animal, didWin: Boolean) {
     val eyeStyle = if (didWin) EyeStyle.STAR else EyeStyle.NORMAL
-    val shape = critterShapeFor(animal, teamColor = RESULT_TEAM_COLOR).copy(eyeStyle = eyeStyle)
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(3) {
-            BouncingCritter(shape = shape)
+            BouncingCritter(animal = animal, teamColor = RESULT_TEAM_COLOR, eyeStyle = eyeStyle)
         }
     }
 }
 
 /** A single critter that bounces once when it first appears. */
 @Composable
-private fun BouncingCritter(shape: CritterShape) {
+private fun BouncingCritter(animal: Animal, teamColor: Color, eyeStyle: EyeStyle) {
     val bounce = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         bounce.animateTo(-10f, animationSpec = tween(200))
         bounce.animateTo(0f, animationSpec = tween(200))
     }
     Critter(
-        shape = shape,
+        animal = animal,
+        teamColor = teamColor,
+        eyeStyle = eyeStyle,
         leaning = false,
         modifier = Modifier
             .size(CRITTER_SIZE)

@@ -1,6 +1,8 @@
 package com.mathtugofwar.app.ui.game
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +19,7 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +135,114 @@ class GameScreenTest {
         composeRule.onNodeWithTag("my-trio-${Animal.FOX}").assertExists()
         composeRule.onNodeWithTag("opponent-trio-${Animal.PENGUIN}").assertExists()
         composeRule.onNodeWithTag("opponent-trio-${Animal.FOX}").assertDoesNotExist()
+    }
+
+    @Test
+    fun `critter trios stay planted while the flag slides as pulls accumulate`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.BUNNY, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val myTrioBefore = bounds("my-trio-${Animal.FOX}")
+        val opponentTrioBefore = bounds("opponent-trio-${Animal.BUNNY}")
+        val flagBefore = bounds("flag-marker")
+
+        repeat(5) { engine.submitCorrectAnswer() }
+        composeRule.waitForIdle()
+
+        assertEquals(myTrioBefore, bounds("my-trio-${Animal.FOX}"))
+        assertEquals(opponentTrioBefore, bounds("opponent-trio-${Animal.BUNNY}"))
+        assertNotEquals(flagBefore.left, bounds("flag-marker").left)
+    }
+
+    @Test
+    fun `every critter in each trio sits within reach of the rope, not just the innermost one`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val myTrio = composeRule.onNodeWithTag("my-trio-${Animal.FOX}").fetchSemanticsNode().boundsInRoot
+        val opponentTrio = composeRule.onNodeWithTag("opponent-trio-${Animal.PENGUIN}").fetchSemanticsNode().boundsInRoot
+        val ropeScene = composeRule.onNodeWithTag("rope-scene").fetchSemanticsNode().boundsInRoot
+        // The rope's fixed grip anchors sit at 16%/84% of the rope scene's width (see
+        // ANCHOR_WIDTH_FRACTION). Each trio should straddle its own anchor -- not sit only to one
+        // side of it -- so every critter in it, not just the one nearest the center, reads as
+        // gripping the rope.
+        val leftAnchorX = ropeScene.left + ropeScene.width * 0.16f
+        val rightAnchorX = ropeScene.left + ropeScene.width * 0.84f
+        assertTrue(myTrio.left < leftAnchorX && myTrio.right > leftAnchorX)
+        assertTrue(opponentTrio.left < rightAnchorX && opponentTrio.right > rightAnchorX)
+    }
+
+    @Test
+    fun `a 3-2-1 countdown blocks the keypad, then clears and enables it`() {
+        composeRule.mainClock.autoAdvance = false
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+
+        composeRule.onNodeWithTag("countdown-overlay").assertExists()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("3")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("2")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-value").assertTextEquals("1")
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        // Nothing tapped during the countdown reached the engine.
+        assertEquals(0, engine.matchState.value.pullCount)
+    }
+
+    @Test
+    fun `tapping Quit then confirming calls onQuit exactly once`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        var quitCount = 0
+        composeRule.setContent {
+            GameScreen(
+                engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT,
+                onMatchEnded = {}, onQuit = { quitCount++ },
+            )
+        }
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, quitCount)
+    }
+
+    @Test
+    fun `tapping Quit then Cancel does not call onQuit and the match keeps running`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        var quitCount = 0
+        composeRule.setContent {
+            GameScreen(
+                engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT,
+                onMatchEnded = {}, onQuit = { quitCount++ },
+            )
+        }
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-cancel-button").performClick()
+
+        assertEquals(0, quitCount)
+        composeRule.onNodeWithTag("equation-text").assertExists()
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */

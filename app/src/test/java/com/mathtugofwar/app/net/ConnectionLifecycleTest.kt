@@ -1,6 +1,7 @@
 package com.mathtugofwar.app.net
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConnectionLifecycleTest {
@@ -9,10 +10,55 @@ class ConnectionLifecycleTest {
     fun `incoming request moves gate to pending, accept clears it and accepts on transport`() {
         val transport = FakeConnectionTransport()
         val gate = IncomingConnectionGate(transport) // registers itself via transport.startHosting internally
-        transport.simulateIncomingRequestForTest("abc", "Alex's Phone")
-        assertEquals(IncomingConnectionState.Pending("abc", "Alex's Phone"), gate.state.value)
+        transport.simulateIncomingRequestForTest("abc", "Alex's Phone", "1234")
+        assertEquals(IncomingConnectionState.Pending("abc", "Alex's Phone", "1234"), gate.state.value)
         gate.accept()
         assertEquals(IncomingConnectionState.Idle, gate.state.value)
+    }
+
+    @Test
+    fun `requesting a connection moves the outgoing gate to pending with a code, not yet connected`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        val gate = OutgoingConnectionGate(guest)
+
+        guest.startDiscovery { endpointId, endpointName -> gate.request(endpointId, endpointName) }
+
+        val pending = gate.state.value as OutgoingConnectionState.Pending
+        assertTrue(pending.authenticationDigits.isNotBlank())
+        assertEquals(ConnectionUiState.Disconnected, DisconnectWatcher(guest).state.value)
+    }
+
+    @Test
+    fun `confirming the outgoing gate completes the connection`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        val gate = OutgoingConnectionGate(guest)
+        guest.startDiscovery { endpointId, endpointName -> gate.request(endpointId, endpointName) }
+
+        gate.confirm()
+
+        assertEquals(OutgoingConnectionState.Idle, gate.state.value)
+        assertEquals(ConnectionUiState.Connected, DisconnectWatcher(guest).state.value)
+    }
+
+    @Test
+    fun `rejecting the outgoing gate leaves the connection disconnected`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        val gate = OutgoingConnectionGate(guest)
+        guest.startDiscovery { endpointId, endpointName -> gate.request(endpointId, endpointName) }
+
+        gate.reject()
+
+        assertEquals(OutgoingConnectionState.Idle, gate.state.value)
+        assertEquals(ConnectionUiState.Disconnected, DisconnectWatcher(guest).state.value)
     }
 
     @Test
@@ -47,7 +93,10 @@ class ConnectionLifecycleTest {
     }
 
     private fun connect(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
-        guest.startDiscovery { endpointId, _ -> guest.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        guest.startDiscovery { endpointId, _ ->
+            guest.acceptConnection(endpointId)
+            guest.confirmConnection(endpointId)
+        }
     }
 }

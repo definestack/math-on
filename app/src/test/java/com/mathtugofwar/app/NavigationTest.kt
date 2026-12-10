@@ -2,23 +2,33 @@ package com.mathtugofwar.app
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
+import com.mathtugofwar.app.net.ConnectionStatus
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import com.mathtugofwar.app.net.GameMessage
 import com.mathtugofwar.app.net.decodeGameMessage
 import com.mathtugofwar.app.net.encode
+import com.mathtugofwar.app.settings.InMemoryUsernameStore
+import com.mathtugofwar.app.stats.InMemoryStatsStore
+import com.mathtugofwar.app.stats.OpponentKind
+import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +38,13 @@ import org.robolectric.RobolectricTestRunner
 class NavigationTest {
 
     @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun `the app shows the Lobby immediately, with no splash screen first`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Host Game").assertExists()
+    }
 
     @Test
     fun `full flow from lobby through roster and difficulty reaches the game screen`() {
@@ -44,10 +61,9 @@ class NavigationTest {
         // acceptConnection (see LobbyScreenTest's host-flow test), so this simulates the guest
         // player tapping the discovered host's row on their own device.
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         // The guest player finishes picking too (start handshake: the host waits for this).
         guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
         composeRule.waitForIdle()
@@ -84,15 +100,14 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.waitForIdle()
 
         // The guest is ready while the host is still choosing its team.
         guest.send(GameMessage.ReadyToStart(Side.GUEST).encode())
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
@@ -123,6 +138,35 @@ class NavigationTest {
         composeRule.onNodeWithText("Play Again").assertDoesNotExist()
         // ...and the guest is pulled along into the rematch too.
         guest.awaitMessage { it == GameMessage.RematchRequest }
+    }
+
+    @Test
+    fun `a fresh countdown blocks the keypad on every rematch, not just the first match`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        reachGameScreenAsHost(host, guest)
+        winMatchByAnsweringOnKeypad()
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("Play Again").performClick()
+        // Recomposition itself is gated behind the (now manual) frame clock in this test
+        // environment, so the screen = Screen.Game(...) state change from the click above needs
+        // one explicit frame tick before it's reflected in the semantics tree.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("countdown-overlay").assertExists()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+
+        composeRule.mainClock.advanceTimeBy(3 * COUNTDOWN_STEP_MS + 200)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
+        composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        answerCurrentEquationCorrectly()
+        composeRule.onNodeWithTag("equation-text").assertExists()
     }
 
     @Test
@@ -248,9 +292,7 @@ class NavigationTest {
         repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
         // The guest's readiness for the previous match does not carry over to this one.
         composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
@@ -267,15 +309,19 @@ class NavigationTest {
         val host = FakeConnectionTransport()
         guest.linkTo(host)
         // The host device's own lobby is a different app instance; drive its side directly.
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
         composeRule.setContent { MathTugOfWarApp(transport = guest) }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
-        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
+        // The guest never picks a tier itself -- only the host does, and the guest is notified.
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").assertDoesNotExist()
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.SPROUT.displayName}").assertExists()
+        composeRule.onNodeWithText("Continue").performClick()
         // Start handshake: the guest announces it is ready, then waits for the host's go-ahead.
         host.awaitMessage { it == GameMessage.ReadyToStart(Side.GUEST) }
         composeRule.onNode(hasText("Waiting for", substring = true)).assertExists()
@@ -298,6 +344,82 @@ class NavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("equation-text").assertExists()
         composeRule.onNodeWithText("Rematch").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the host sends its difficulty choice to the guest`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        composeRule.onNodeWithText("Host Game").performClick()
+        host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
+        composeRule.onNodeWithText("Connect").performClick()
+        guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.TIMBER}").performClick()
+
+        assertEquals(
+            GameMessage.DifficultyPick(Side.HOST, DifficultyTier.TIMBER),
+            guest.awaitMessage { it is GameMessage.DifficultyPick },
+        )
+    }
+
+    @Test
+    fun `a guest who reaches the difficulty notice after the host already chose sees it immediately`() {
+        val guest = FakeConnectionTransport()
+        val host = FakeConnectionTransport()
+        guest.linkTo(host)
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        composeRule.setContent { MathTugOfWarApp(transport = guest) }
+
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
+        // The host already chose before the guest even finishes picking its roster.
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.FOREST).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.FOREST.displayName}").assertExists()
+    }
+
+    @Test
+    fun `Choose New Team does not leak the previous match's tier to the guest's notice screen`() {
+        val guest = FakeConnectionTransport()
+        val host = FakeConnectionTransport()
+        guest.linkTo(host)
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        composeRule.setContent { MathTugOfWarApp(transport = guest) }
+
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.SPROUT).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Continue").performClick()
+        host.send(GameMessage.ReadyToStart(Side.HOST).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("equation-text").assertExists()
+
+        // The host ends the match and starts a new-team flow; the guest follows.
+        host.send(GameMessage.MatchStateUpdate(pullCount = WIN_THRESHOLD, winner = Side.HOST).encode())
+        composeRule.waitForIdle()
+        host.send(GameMessage.NewTeamRequest.encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.waitForIdle()
+
+        // Must not still show Sprout from the previous match before the host re-picks.
+        composeRule.onNodeWithText("Waiting for your friend to choose a difficulty…").assertExists()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.SPROUT.displayName}").assertDoesNotExist()
+
+        host.send(GameMessage.DifficultyPick(Side.HOST, DifficultyTier.TIMBER).encode())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Your friend chose: ${DifficultyTier.TIMBER.displayName}").assertExists()
     }
 
     @Test
@@ -353,6 +475,7 @@ class NavigationTest {
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").assertExists()
         composeRule.onNodeWithText("Connection lost").assertDoesNotExist()
@@ -384,16 +507,193 @@ class NavigationTest {
         composeRule.onNodeWithText("Connection lost").assertExists()
     }
 
+    @Test
+    fun `Play vs Computer skips pairing and reaches the game screen`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+    }
+
+    // Regression for a review finding: Choose New Team sends GameMessage.NewTeamRequest, which
+    // clears guestReady. In solo mode nothing ever re-sent a guest ReadyToStart for it, so the
+    // very next difficulty pick hung forever on WaitingForOpponentScreen.
+    @Test
+    fun `Choose New Team after a solo result does not hang on Waiting for opponent`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        winMatchByAnsweringOnKeypad()
+
+        composeRule.onNodeWithText("Choose New Team").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.PENGUIN}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Play vs Computer never touches the real transport or requestPermissions`() {
+        var permissionsRequested = false
+        val realTransport = FakeConnectionTransport()
+        composeRule.setContent {
+            MathTugOfWarApp(
+                transport = realTransport,
+                requestPermissions = { _ -> permissionsRequested = true },
+            )
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.waitForIdle()
+
+        assertFalse(permissionsRequested)
+        assertEquals(ConnectionStatus.DISCONNECTED, runBlocking { realTransport.connectionStatus().first() })
+    }
+
+    @Test
+    fun `winning a match records a Win against the human bucket`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        winMatchByAnsweringOnKeypad()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.wins)
+        assertEquals(0, statsStore.stats.value.vsComputer.wins)
+    }
+
+    @Test
+    fun `losing a match records a Loss against the human bucket`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        guest.send(GameMessage.RosterPick(Side.GUEST, Animal.BEAR).encode())
+        repeat(WIN_THRESHOLD) { guest.send(GameMessage.CorrectAnswer(Side.GUEST).encode()) }
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.losses)
+    }
+
+    @Test
+    fun `quitting mid-match records Aborted and returns to a Lobby that can Host or Join again`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `quitting a Play vs Computer match records Aborted against the computer bucket and leaves the Lobby usable`() {
+        val statsStore = InMemoryStatsStore()
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), statsStore = statsStore) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("quit-button").performClick()
+        composeRule.onNodeWithTag("quit-confirm-button").performClick()
+
+        assertEquals(1, statsStore.stats.value.vsComputer.aborted)
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
+
+    @Test
+    fun `a dropped connection mid-match records an Aborted outcome`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        reachGameScreenAsHost(host, guest)
+
+        host.simulateDisconnectForTest()
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `a dropped connection before any match starts does not record a spurious Aborted`() {
+        val statsStore = InMemoryStatsStore()
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host, statsStore = statsStore) }
+        pairAsHostAndPick(host, guest)
+
+        guest.disconnect()
+        composeRule.waitForIdle()
+
+        assertEquals(0, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `a process killed mid-match is reconciled as Aborted on the next launch`() {
+        val statsStore = InMemoryStatsStore()
+        statsStore.markMatchInProgress(OpponentKind.HUMAN)
+
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), statsStore = statsStore) }
+        composeRule.waitForIdle()
+
+        assertEquals(1, statsStore.stats.value.vsHuman.aborted)
+    }
+
+    @Test
+    fun `the Lobby's Stats button reaches the Stats screen and its Home button returns`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Stats").performScrollTo().performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertExists()
+    }
+
+    @Test
+    fun `the Lobby's Settings button reaches Settings, and saving a username shows it in the Lobby`() {
+        val usernameStore = InMemoryUsernameStore()
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport(), usernameStore = usernameStore) }
+
+        composeRule.onNodeWithText("Settings").performScrollTo().performClick()
+        composeRule.onNodeWithTag("username-input").performTextReplacement("Captain Fox")
+        composeRule.onNodeWithText("Save").performClick()
+
+        composeRule.onNodeWithText("You are: Captain Fox").assertExists()
+    }
+
     /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */
     private fun pairAsHostAndPick(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
         composeRule.onNodeWithText("Host Game").performClick()
         host.simulateIncomingRequestForTest("guest-endpoint", "Guest's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         guest.acceptConnection("host-endpoint")
+        guest.confirmConnection("host-endpoint")
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
-        composeRule.onNodeWithText("Confirm").performClick()
         composeRule.waitForIdle()
     }
 

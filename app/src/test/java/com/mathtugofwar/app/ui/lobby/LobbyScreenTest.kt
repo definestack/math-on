@@ -5,9 +5,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.mathtugofwar.app.net.FakeConnectionTransport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +27,14 @@ class LobbyScreenTest {
         composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
         composeRule.onNodeWithText("Host Game").assertExists()
         composeRule.onNodeWithText("Join Game").assertExists()
+    }
+
+    @Test
+    fun `content is vertically centered, not pinned to the top`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
+        val rootHeight = composeRule.onRoot().fetchSemanticsNode().size.height
+        val buttonTop = composeRule.onNodeWithText("Host Game").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(buttonTop > rootHeight / 8)
     }
 
     @Test
@@ -57,9 +69,10 @@ class LobbyScreenTest {
         transport.simulateStartFailureForTest()
         composeRule.waitForIdle()
 
-        hostingPeer.startHosting { endpointId, _ -> hostingPeer.acceptConnection(endpointId) }
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
         assertEquals(false, connectedAsHost)
@@ -149,6 +162,57 @@ class LobbyScreenTest {
     }
 
     @Test
+    fun `the host's dialog shows the authentication code to confirm against the friend's screen`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Host Game").performClick()
+        transport.simulateIncomingRequestForTest("id1", "Alex's Phone", "7-42")
+
+        composeRule.onNode(hasText("7-42", substring = true)).assertExists()
+    }
+
+    @Test
+    fun `tapping a discovered device shows a confirm dialog with a code instead of connecting immediately`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+
+        // Not connected yet -- a code must be confirmed first.
+        composeRule.onNodeWithText("Connect").assertExists()
+        assertEquals(null, connectedAsHost)
+
+        composeRule.onNodeWithText("Connect").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, connectedAsHost)
+    }
+
+    @Test
+    fun `canceling the discoverer's confirm dialog does not connect`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Connect").assertDoesNotExist()
+        assertEquals(null, connectedAsHost)
+    }
+
+    @Test
     fun `host flow calls onConnected with isHost true once the peer accepts too`() {
         val transport = FakeConnectionTransport()
         val joiningPeer = FakeConnectionTransport()
@@ -163,9 +227,10 @@ class LobbyScreenTest {
         transport.simulateIncomingRequestForTest("id1", "Alex's Phone")
         composeRule.onNodeWithText("Connect").performClick()
         // Simulates the joining device's own side of the handshake completing (its player tapped
-        // the discovered host's row) -- FakeConnectionTransport only flips to CONNECTED once both
-        // sides have called acceptConnection.
+        // the discovered host's row, then confirmed its own code dialog) -- FakeConnectionTransport
+        // only flips to CONNECTED once both sides have called acceptConnection/confirmConnection.
         joiningPeer.acceptConnection("irrelevant-from-this-side")
+        joiningPeer.confirmConnection("irrelevant-from-this-side")
         composeRule.waitForIdle()
 
         assertEquals(true, connectedAsHost)
@@ -179,7 +244,7 @@ class LobbyScreenTest {
         // Simulates the other device having already tapped "Host Game" and then "Connect" on its
         // own incoming-request dialog -- both are a different screen instance's concern, not this
         // one's, so they're driven directly on the fake here.
-        hostingPeer.startHosting { endpointId, _ -> hostingPeer.acceptConnection(endpointId) }
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
 
         var connectedAsHost: Boolean? = null
         composeRule.setContent {
@@ -187,9 +252,66 @@ class LobbyScreenTest {
         }
 
         composeRule.onNodeWithText("Join Game").performClick()
-        composeRule.onNode(hasText("device-", substring = true)).performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
         composeRule.waitForIdle()
 
         assertEquals(false, connectedAsHost)
+    }
+
+    @Test
+    fun `Play vs Computer is visible and invokes its callback directly`() {
+        var tapped = false
+        composeRule.setContent {
+            LobbyScreen(transport = FakeConnectionTransport(), onConnected = {}, onPlayComputer = { tapped = true })
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        assertTrue(tapped)
+    }
+
+    @Test
+    fun `Play vs Computer never triggers a permission request`() {
+        var permissionsRequested = false
+        composeRule.setContent {
+            LobbyScreen(
+                transport = FakeConnectionTransport(),
+                onConnected = {},
+                requestPermissions = { permissionsRequested = true },
+                onPlayComputer = {},
+            )
+        }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        assertFalse(permissionsRequested)
+    }
+
+    // Regression for a review finding: without this, a kid could tap Host Game, give up waiting,
+    // then tap Play vs Computer -- leaving the real transport advertising/discovering with
+    // nothing listening, and still visible to nearby phones.
+    @Test
+    fun `Play vs Computer is disabled while a Host or Join attempt is in progress`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onPlayComputer = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Play vs Computer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Settings is visible and invokes its callback directly`() {
+        var tapped = false
+        composeRule.setContent {
+            LobbyScreen(transport = FakeConnectionTransport(), onConnected = {}, onOpenSettings = { tapped = true })
+        }
+        composeRule.onNodeWithText("Settings").performClick()
+        assertTrue(tapped)
+    }
+
+    @Test
+    fun `Settings stays enabled while a Host or Join attempt is in progress`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onOpenSettings = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Settings").assertIsEnabled()
     }
 }

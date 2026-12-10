@@ -1,85 +1,102 @@
 package com.mathtugofwar.app.ui.game
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
-import com.mathtugofwar.app.domain.CritterShape
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Equation
 import com.mathtugofwar.app.domain.EquationGenerator
 import com.mathtugofwar.app.domain.Operator
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
-import com.mathtugofwar.app.domain.critterShapeFor
 import com.mathtugofwar.app.net.GameEngine
 import com.mathtugofwar.app.sound.NoOpSoundEffects
 import com.mathtugofwar.app.sound.SoundEffects
 import com.mathtugofwar.app.ui.critter.Critter
 import com.mathtugofwar.app.ui.input.AnswerInputBuffer
-
-/** Neckerchief color worn by the host's team. */
-private val HOST_TEAM_COLOR = Color(0xFF3E7D44)
-
-/** Neckerchief color worn by the guest's team. */
-private val GUEST_TEAM_COLOR = Color(0xFFD99A2B)
-
-private val PLANK_LIGHT = Color(0xFFB07A45)
-private val PLANK_DARK = Color(0xFF7A4E26)
-private val PLANK_TEXT = Color(0xFFFFF4DF)
-private val ROPE_COLOR = Color(0xFFC9A066)
-private val POLE_COLOR = Color(0xFF6B4423)
-private val FLAG_COLOR = Color(0xFFD94A3A)
+import com.mathtugofwar.app.ui.theme.FlagColor
+import com.mathtugofwar.app.ui.theme.ForestDialog
+import com.mathtugofwar.app.ui.theme.GameBackground
+import com.mathtugofwar.app.ui.theme.GuestTeamColor
+import com.mathtugofwar.app.ui.theme.HomeButton
+import com.mathtugofwar.app.ui.theme.HostTeamColor
+import com.mathtugofwar.app.ui.theme.PlankButton
+import com.mathtugofwar.app.ui.theme.PlankPanel
+import com.mathtugofwar.app.ui.theme.PlankText
+import com.mathtugofwar.app.ui.theme.PoleColor
+import com.mathtugofwar.app.ui.theme.RopeColor
+import com.mathtugofwar.app.ui.theme.WoodenPlankStyle
+import com.mathtugofwar.app.ui.theme.tinted
 
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
 
-private fun teamColorFor(side: Side): Color = if (side == Side.HOST) HOST_TEAM_COLOR else GUEST_TEAM_COLOR
+/** A [CritterTrio]'s total width: three critters plus the two 2.dp gaps [CritterTrio] spaces them by. */
+private val TRIO_WIDTH = CRITTER_SIZE * 3 + 2.dp * 2
+
+/** How long each number of the pre-match countdown stays up. */
+internal const val COUNTDOWN_STEP_MS = 1000L
+
+private fun teamColorFor(side: Side): Color = if (side == Side.HOST) HostTeamColor else GuestTeamColor
 
 private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.HOST
+
+/**
+ * Suspends until [durationMs] of frame time has passed. Driven by the frame clock (not
+ * `kotlinx.coroutines.delay`): Compose's test tooling only auto-advances frame-based work while
+ * idling, not real-time coroutine delays, so a `delay()`-based timer would never resolve under
+ * `ComposeTestRule`'s default auto-advancing clock (the same trap `Navigation.kt`'s splash timer
+ * documents and avoids the same way).
+ */
+private suspend fun awaitFrames(durationMs: Long) {
+    var startNanos = -1L
+    while (true) {
+        val nanos = withFrameNanos { it }
+        if (startNanos < 0) startNanos = nanos
+        if (nanos - startNanos >= durationMs * 1_000_000L) break
+    }
+}
 
 /**
  * The in-match screen: this player's equation, a numeric keypad, and the shared rope.
@@ -95,6 +112,18 @@ private fun Side.opponent(): Side = if (this == Side.HOST) Side.GUEST else Side.
  *
  * This player's trio is three [myAnimal]s; the opposing trio is three [opponentAnimal]s (the
  * opponent's own roster pick). Each trio wears its own team's neckerchief color.
+ *
+ * Every time this composable is freshly mounted -- i.e. every match, including Play Again/Rematch,
+ * since `Navigation.kt` wraps each match's `GameScreen` in `key(match) { ... }` -- a local 3-2-1
+ * countdown overlays the rope scene and the keypad is disabled until it finishes. No network
+ * message drives it: both sides only ever reach this composable once the existing `ReadyToStart`
+ * start handshake has completed, so starting the countdown locally on each side at that moment
+ * keeps the two in step (modulo ordinary message latency), without inventing a new wire message.
+ *
+ * A "Quit" button lets the player deliberately end the match early (there was previously no way
+ * to leave [GameScreen] except by winning, losing, or the connection dropping). Tapping it opens a
+ * confirming dialog -- so an accidental tap can't lose progress -- and only calls [onQuit] once
+ * the player confirms; `Navigation.kt` records that as an Aborted match outcome.
  */
 @Composable
 fun GameScreen(
@@ -105,6 +134,7 @@ fun GameScreen(
     myTier: DifficultyTier,
     onMatchEnded: (winner: Side) -> Unit,
     soundEffects: SoundEffects = NoOpSoundEffects,
+    onQuit: () -> Unit = {},
 ) {
     val matchState by engine.matchState.collectAsState()
 
@@ -112,6 +142,17 @@ fun GameScreen(
     var equation by remember(myTier) { mutableStateOf(generator.next(myTier)) }
     val buffer = remember { AnswerInputBuffer() }
     val typed by buffer.text.collectAsState()
+
+    var showQuitConfirm by remember { mutableStateOf(false) }
+
+    var countdownSecondsLeft by remember { mutableStateOf(3) }
+    LaunchedEffect(Unit) {
+        for (remaining in 3 downTo 1) {
+            countdownSecondsLeft = remaining
+            awaitFrames(COUNTDOWN_STEP_MS)
+        }
+        countdownSecondsLeft = 0
+    }
 
     val currentOnMatchEnded by rememberUpdatedState(onMatchEnded)
     val currentSoundEffects by rememberUpdatedState(soundEffects)
@@ -139,28 +180,54 @@ fun GameScreen(
     // Positive when this player's side is ahead, regardless of whether it is HOST or GUEST.
     val pullTowardMe = if (mySide == Side.HOST) matchState.pullCount else -matchState.pullCount
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        ForestBackground(modifier = Modifier.fillMaxSize())
+    // GameBackground's grass horizon needs to land exactly where the critters' feet render, but
+    // that position depends on this screen's actual measured layout (device size/density, system
+    // font scale, nav-bar insets) -- a fixed fraction only ever matches one specific combination of
+    // those (see GameBackground's doc comment). This Box is edge-to-edge with no padding of its
+    // own, so its own height is the full window height and the rope scene's position within it
+    // (via positionInWindow()) is directly comparable to it.
+    var windowHeightPx by remember { mutableFloatStateOf(0f) }
+    var groundLineYInWindow by remember { mutableFloatStateOf(0f) }
+    val groundTopFraction = if (windowHeightPx > 0f) (groundLineYInWindow / windowHeightPx) else 0.4f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { windowHeightPx = it.size.height.toFloat() },
+    ) {
+        GameBackground(modifier = Modifier.fillMaxSize(), groundTopFraction = groundTopFraction)
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                // A house glyph, not the word "Quit": every screen's home/back affordance reads as
+                // the same icon (see HomeButton), though this one keeps its own match-specific
+                // semantics -- confirm, then record Aborted -- rather than navigating home directly.
+                HomeButton(
+                    onClick = { showQuitConfirm = true },
+                    modifier = Modifier.testTag("quit-button"),
+                )
+            }
             RopeScene(
                 pullTowardMe = pullTowardMe,
                 myAnimal = myAnimal,
                 myTeamColor = teamColorFor(mySide),
                 opponentAnimal = opponentAnimal,
                 opponentTeamColor = teamColorFor(mySide.opponent()),
+                onFeetPositioned = { groundLineYInWindow = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .testTag("rope-scene"),
             )
             PlankPanel {
                 Text(
                     text = equation.displayText(),
-                    color = PLANK_TEXT,
+                    color = PlankText,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("equation-text"),
@@ -169,7 +236,7 @@ fun GameScreen(
             PlankPanel {
                 Text(
                     text = typed,
-                    color = PLANK_TEXT,
+                    color = PlankText,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("answer-input"),
@@ -179,8 +246,45 @@ fun GameScreen(
                 onDigit = buffer::digit,
                 onBackspace = buffer::backspace,
                 onSubmit = ::submit,
+                enabled = countdownSecondsLeft == 0,
             )
         }
+        if (countdownSecondsLeft > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("countdown-overlay"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = countdownSecondsLeft.toString(),
+                    color = PlankText,
+                    fontSize = 72.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("countdown-value"),
+                )
+            }
+        }
+    }
+
+    if (showQuitConfirm) {
+        ForestDialog(
+            onDismissRequest = { showQuitConfirm = false },
+            title = { Text("Quit match?") },
+            text = { Text("This will count as aborted.") },
+            confirmButton = {
+                PlankButton(
+                    onClick = { showQuitConfirm = false; onQuit() },
+                    modifier = Modifier.testTag("quit-confirm-button"),
+                ) { Text("Quit") }
+            },
+            dismissButton = {
+                PlankButton(
+                    onClick = { showQuitConfirm = false },
+                    modifier = Modifier.testTag("quit-cancel-button"),
+                ) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -201,28 +305,23 @@ private fun Operator.symbol(): String = when (this) {
     Operator.DIVIDE -> "÷"
 }
 
-/** A wood-plank styled panel used for the equation and answer readouts. */
-@Composable
-private fun PlankPanel(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Brush.verticalGradient(listOf(PLANK_LIGHT, PLANK_DARK)))
-            .border(2.dp, PLANK_DARK, RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}
+/** Fraction of [RopeScene]'s width/height where the rope's fixed grip anchors sit. */
+private const val ANCHOR_WIDTH_FRACTION = 0.16f
+private const val ANCHOR_HEIGHT_FRACTION = 0.55f
+
+/** How far below the straight line between anchors the rope's sag control point sits. */
+private const val SAG_HEIGHT_FRACTION = 0.25f
 
 /**
- * Two critter trios gripping a rope, with a hand-drawn flag marking the rope's center.
+ * Two critter trios gripping a rope that sags between them, with a hand-drawn flag riding the
+ * rope's curve.
  *
- * The whole rope assembly (rope, both trios, and the flag) slides horizontally by an amount
- * proportional to [pullTowardMe]: fully pulled to this player's side (left) at +[WIN_THRESHOLD],
- * fully to the opponent's side (right) at -[WIN_THRESHOLD].
+ * Both trios stay planted at their own side, each one centered on its side's fixed rope anchor
+ * (rather than flush against the scene's actual edge) so the rope passes behind the full width of
+ * the trio -- every critter reads as gripping the rope, not just the one nearest the center. Only
+ * the flag/knot moves: its position along the rope's curve is driven by [pullTowardMe], sliding
+ * toward this player's side (left) as it grows toward +[WIN_THRESHOLD], and toward the opponent's
+ * side (right) toward -[WIN_THRESHOLD].
  */
 @Composable
 private fun RopeScene(
@@ -231,70 +330,115 @@ private fun RopeScene(
     myTeamColor: Color,
     opponentAnimal: Animal,
     opponentTeamColor: Color,
+    onFeetPositioned: (yInWindow: Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pullFraction by animateFloatAsState(
+        targetValue = pullTowardMe.toFloat() / WIN_THRESHOLD,
+        label = "rope-pull-fraction",
+    )
+
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        // At the win threshold the flag travels a quarter of the scene width off center.
-        val maxTravel: Dp = maxWidth / 4
-        val targetOffset = -maxTravel * (pullTowardMe.toFloat() / WIN_THRESHOLD)
-        val ropeOffset by animateDpAsState(targetValue = targetOffset, label = "rope-offset")
+        val sceneHeight = CRITTER_SIZE + 24.dp
+        val leftAnchor = Offset(maxWidth.value * ANCHOR_WIDTH_FRACTION, sceneHeight.value * ANCHOR_HEIGHT_FRACTION)
+        val rightAnchor = Offset(
+            maxWidth.value * (1f - ANCHOR_WIDTH_FRACTION),
+            sceneHeight.value * ANCHOR_HEIGHT_FRACTION,
+        )
+        val sagControl = Offset(
+            maxWidth.value * 0.5f,
+            sceneHeight.value * ANCHOR_HEIGHT_FRACTION + sceneHeight.value * SAG_HEIGHT_FRACTION,
+        )
+        // The rope itself is drawn all the way out to each trio's outer edge (the third critter),
+        // not just to the anchor each trio is centered on -- stopping at the anchor left a gap
+        // between the rope's end and the outermost critter's hands, as if that one weren't gripping
+        // it at all.
+        val ropeLeftAnchor = Offset(leftAnchor.x - TRIO_WIDTH.value / 2f, leftAnchor.y)
+        val ropeRightAnchor = Offset(rightAnchor.x + TRIO_WIDTH.value / 2f, rightAnchor.y)
+        // t=0 at the rope's left end, t=1 at its right end; the flag sits centered when tied and
+        // slides toward whichever side is ahead.
+        val t = 0.5f - 0.5f * pullFraction
+        val flagPoint = quadraticBezier(t, ropeLeftAnchor, sagControl, ropeRightAnchor)
+        val flagSize = 28.dp
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(CRITTER_SIZE + 24.dp)
-                .offset(x = ropeOffset),
-            contentAlignment = Alignment.Center,
+                .height(sceneHeight)
+                // This box's bottom edge is exactly where the critters' feet render (they're
+                // BottomStart-aligned within it) -- reporting it in window coordinates lets
+                // GameScreen tell GameBackground exactly where its grass horizon must land.
+                .onGloballyPositioned { onFeetPositioned(it.positionInWindow().y + it.size.height) },
         ) {
-            Canvas(
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val ropePath = Path().apply {
+                    moveTo(ropeLeftAnchor.x.dp.toPx(), size.height * ANCHOR_HEIGHT_FRACTION)
+                    quadraticTo(
+                        size.width * 0.5f,
+                        size.height * ANCHOR_HEIGHT_FRACTION + size.height * SAG_HEIGHT_FRACTION,
+                        ropeRightAnchor.x.dp.toPx(),
+                        size.height * ANCHOR_HEIGHT_FRACTION,
+                    )
+                }
+                drawPath(
+                    path = ropePath,
+                    color = RopeColor,
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+            CritterTrio(
+                animal = myAnimal,
+                teamColor = myTeamColor,
+                mirrored = false,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(CRITTER_SIZE + 24.dp),
-            ) {
-                val ropeY = size.height * 0.62f
-                drawLine(
-                    color = ROPE_COLOR,
-                    start = Offset(-size.width, ropeY),
-                    end = Offset(size.width * 2f, ropeY),
-                    strokeWidth = 6.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                CritterTrio(
-                    shape = critterShapeFor(myAnimal, myTeamColor),
-                    mirrored = false,
-                    modifier = Modifier.testTag("my-trio-$myAnimal"),
-                )
-                FlagMarker(
-                    modifier = Modifier
-                        .width(28.dp)
-                        .height(CRITTER_SIZE + 24.dp)
-                        .testTag("flag-marker"),
-                )
-                CritterTrio(
-                    shape = critterShapeFor(opponentAnimal, opponentTeamColor),
-                    mirrored = true,
-                    modifier = Modifier.testTag("opponent-trio-$opponentAnimal"),
-                )
-            }
+                    .align(Alignment.BottomStart)
+                    .offset(x = (leftAnchor.x - TRIO_WIDTH.value / 2f).dp)
+                    .testTag("my-trio-$myAnimal"),
+            )
+            CritterTrio(
+                animal = opponentAnimal,
+                teamColor = opponentTeamColor,
+                mirrored = true,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (rightAnchor.x - TRIO_WIDTH.value / 2f).dp)
+                    .testTag("opponent-trio-$opponentAnimal"),
+            )
+            FlagMarker(
+                modifier = Modifier
+                    .offset(x = (flagPoint.x - flagSize.value / 2f).dp, y = (flagPoint.y - sceneHeight.value / 2f).dp)
+                    .size(width = flagSize, height = sceneHeight)
+                    .testTag("flag-marker"),
+            )
         }
     }
 }
 
-/** Three copies of [shape] leaning back on the rope; [mirrored] flips them to face left. */
+/** A point at parameter [t] (0..1) along the quadratic Bézier curve from [p0] through [p1] to [p2]. */
+private fun quadraticBezier(t: Float, p0: Offset, p1: Offset, p2: Offset): Offset {
+    val u = 1 - t
+    return Offset(
+        x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y = u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+    )
+}
+
+/**
+ * Three copies of [animal] (in [teamColor]) leaning back on the rope; [mirrored] flips each one
+ * to face left (correctly mirroring direction-dependent features, e.g. the fox's tail -- not
+ * just the outer bounding box the old row-level flip relied on).
+ */
 @Composable
-private fun CritterTrio(shape: CritterShape, mirrored: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.graphicsLayer { scaleX = if (mirrored) -1f else 1f },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+private fun CritterTrio(animal: Animal, teamColor: Color, mirrored: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(3) {
-            Critter(shape = shape, leaning = true, modifier = Modifier.size(CRITTER_SIZE))
+            Critter(
+                animal = animal,
+                teamColor = teamColor,
+                leaning = true,
+                facingRight = !mirrored,
+                modifier = Modifier.size(CRITTER_SIZE),
+            )
         }
     }
 }
@@ -306,7 +450,7 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
         val poleX = size.width * 0.3f
         val poleWidth = size.width * 0.12f
         drawRect(
-            color = POLE_COLOR,
+            color = PoleColor,
             topLeft = Offset(poleX - poleWidth / 2f, 0f),
             size = Size(poleWidth, size.height),
         )
@@ -318,48 +462,15 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
             lineTo(poleX + poleWidth / 2f, flagTop + flagHeight)
             close()
         }
-        drawPath(path = pennant, color = FLAG_COLOR)
+        drawPath(path = pennant, color = FlagColor)
         // A little knob on top of the pole.
-        drawCircle(color = POLE_COLOR, radius = poleWidth, center = Offset(poleX, flagTop))
+        drawCircle(color = PoleColor, radius = poleWidth, center = Offset(poleX, flagTop))
     }
 }
 
-/** A forest-clearing backdrop: sky, grassy ground, and leafy canopy framing the top corners. */
+/** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. Disabled during the countdown. */
 @Composable
-private fun ForestBackground(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFCDEBC5), Color(0xFF9CCB86))))
-        drawRect(
-            color = Color(0xFF6E9E4F),
-            topLeft = Offset(0f, size.height * 0.32f),
-            size = Size(size.width, size.height * 0.68f),
-        )
-        drawCanopy(corner = Offset(0f, 0f))
-        drawCanopy(corner = Offset(size.width, 0f))
-    }
-}
-
-private fun DrawScope.drawCanopy(corner: Offset) {
-    val leafColors = listOf(Color(0xFF2F5D2A), Color(0xFF3E7D44), Color(0xFF4F8F4A))
-    val radius = size.minDimension * 0.16f
-    val direction = if (corner.x == 0f) 1f else -1f
-    listOf(
-        Offset(0f, 0f),
-        Offset(radius * 1.1f, radius * 0.2f),
-        Offset(radius * 0.3f, radius * 1.0f),
-    ).forEachIndexed { index, delta ->
-        drawCircle(
-            color = leafColors[index % leafColors.size],
-            radius = radius,
-            center = Offset(corner.x + direction * delta.x, corner.y + delta.y),
-        )
-    }
-}
-
-/** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. */
-@Composable
-private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit) {
-    val keyColors = ButtonDefaults.buttonColors(containerColor = PLANK_DARK, contentColor = PLANK_TEXT)
+private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -367,19 +478,20 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
                     KeypadKey(
                         label = digit.toString(),
                         tag = "keypad-digit-$digit",
-                        colors = keyColors,
+                        enabled = enabled,
                         onClick = { onDigit(digit) },
                     )
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            KeypadKey(label = "←", tag = "keypad-backspace", colors = keyColors, onClick = onBackspace)
-            KeypadKey(label = "0", tag = "keypad-digit-0", colors = keyColors, onClick = { onDigit(0) })
+            KeypadKey(label = "←", tag = "keypad-backspace", enabled = enabled, onClick = onBackspace)
+            KeypadKey(label = "0", tag = "keypad-digit-0", enabled = enabled, onClick = { onDigit(0) })
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
-                colors = ButtonDefaults.buttonColors(containerColor = HOST_TEAM_COLOR, contentColor = PLANK_TEXT),
+                plankStyle = WoodenPlankStyle.Default.tinted(HostTeamColor),
+                enabled = enabled,
                 onClick = onSubmit,
             )
         }
@@ -390,13 +502,14 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
 private fun RowScope.KeypadKey(
     label: String,
     tag: String,
-    colors: ButtonColors,
+    plankStyle: WoodenPlankStyle = WoodenPlankStyle.Default,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(
+    PlankButton(
         onClick = onClick,
-        colors = colors,
-        shape = RoundedCornerShape(8.dp),
+        enabled = enabled,
+        plankStyle = plankStyle,
         modifier = Modifier
             .weight(1f)
             .height(KEY_HEIGHT)

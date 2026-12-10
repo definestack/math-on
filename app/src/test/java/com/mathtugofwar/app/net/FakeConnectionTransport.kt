@@ -20,12 +20,16 @@ class FakeConnectionTransport : ConnectionTransport {
     private val status = MutableStateFlow(ConnectionStatus.DISCONNECTED)
 
     private var peer: FakeConnectionTransport? = null
-    private var onIncomingRequest: ((endpointId: String, endpointName: String) -> Unit)? = null
+    private var onIncomingRequest: ((endpointId: String, endpointName: String, authenticationDigits: String) -> Unit)? = null
     private var onDeviceFound: ((endpointId: String, endpointName: String) -> Unit)? = null
     private var onStartFailed: ((reason: String) -> Unit)? = null
 
     private var isHosting = false
     private var hasAccepted = false
+
+    // Discoverer side only: the endpoint (and its reviewer callback) from the most recent
+    // acceptConnection() call, awaiting an explicit confirmConnection()/rejectConnection().
+    private var pendingConfirmEndpointId: String? = null
 
     /** Wires this fake and [other] together so each can send to the other's incoming flow. */
     fun linkTo(other: FakeConnectionTransport) {
@@ -35,7 +39,7 @@ class FakeConnectionTransport : ConnectionTransport {
 
     override fun startHosting(
         onStartFailed: (reason: String) -> Unit,
-        onIncomingRequest: (endpointId: String, endpointName: String) -> Unit,
+        onIncomingRequest: (endpointId: String, endpointName: String, authenticationDigits: String) -> Unit,
     ) {
         this.onStartFailed = onStartFailed
         this.onIncomingRequest = onIncomingRequest
@@ -57,13 +61,39 @@ class FakeConnectionTransport : ConnectionTransport {
         peer?.let { hostingPeer -> tryFireDiscovery(hostingSide = hostingPeer, discoveringSide = this) }
     }
 
-    override fun acceptConnection(endpointId: String) {
+    override fun acceptConnection(endpointId: String, onConnectionPending: (authenticationDigits: String) -> Unit) {
+        if (isHosting) {
+            hasAccepted = true
+            flipToConnectedIfBothAccepted()
+        } else {
+            // Discoverer side: requesting the connection surfaces the (shared, deterministic) code
+            // for review, but does not complete the connection -- that's confirmConnection's job.
+            pendingConfirmEndpointId = endpointId
+            peer?.let { onConnectionPending(authenticationDigitsWith(it)) }
+        }
+    }
+
+    override fun confirmConnection(endpointId: String) {
+        if (endpointId != pendingConfirmEndpointId) return
+        pendingConfirmEndpointId = null
         hasAccepted = true
         flipToConnectedIfBothAccepted()
     }
 
     override fun rejectConnection(endpointId: String) {
+        pendingConfirmEndpointId = null
         status.value = ConnectionStatus.DISCONNECTED
+    }
+
+    /**
+     * A deterministic code shared by both ends of a [linkTo] pair, standing in for Nearby's real
+     * `ConnectionInfo.authenticationDigits` (which is cryptographically tied to the handshake, but
+     * always identical on both sides of it) -- order-independent so either side computes the same
+     * value regardless of which one calls it.
+     */
+    private fun authenticationDigitsWith(other: FakeConnectionTransport): String {
+        val ids = listOf(System.identityHashCode(this), System.identityHashCode(other)).sorted()
+        return "${ids[0]}-${ids[1]}"
     }
 
     override fun send(bytes: ByteArray) {
@@ -85,6 +115,7 @@ class FakeConnectionTransport : ConnectionTransport {
         onDeviceFound = null
         onStartFailed = null
         isHosting = false
+        pendingConfirmEndpointId = null
         dropLink()
         if (wasConnected) peer?.dropLink()
     }
@@ -107,6 +138,7 @@ class FakeConnectionTransport : ConnectionTransport {
             hostingSide.onIncomingRequest?.invoke(
                 "endpoint-${discoveringSide.hashCode()}",
                 "device-${discoveringSide.hashCode()}",
+                hostingSide.authenticationDigitsWith(discoveringSide),
             )
         }
     }
@@ -120,8 +152,8 @@ class FakeConnectionTransport : ConnectionTransport {
     }
 
     /** Test-only: invokes the callback registered via [startHosting], as if a peer had requested to connect. */
-    fun simulateIncomingRequestForTest(endpointId: String, endpointName: String) {
-        onIncomingRequest?.invoke(endpointId, endpointName)
+    fun simulateIncomingRequestForTest(endpointId: String, endpointName: String, authenticationDigits: String = "0000") {
+        onIncomingRequest?.invoke(endpointId, endpointName, authenticationDigits)
     }
 
     /**

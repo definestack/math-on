@@ -18,8 +18,8 @@ class FakeConnectionTransportTest {
         host.linkTo(guest)
 
         var incomingAtGuest: String? = null
-        guest.startHosting { _, _ -> }
-        host.startDiscovery { endpointId, _ -> host.acceptConnection(endpointId) }
+        guest.startHosting { _, _, _ -> }
+        host.startDiscovery { endpointId, _ -> host.acceptConnection(endpointId); host.confirmConnection(endpointId) }
         guest.acceptConnection("host-endpoint")
 
         assertEquals(ConnectionStatus.CONNECTED, host.connectionStatus().first { it == ConnectionStatus.CONNECTED })
@@ -40,8 +40,8 @@ class FakeConnectionTransportTest {
         host.linkTo(guest)
 
         // Reverse of the order above: discovery is started before the peer starts hosting.
-        host.startDiscovery { endpointId, _ -> host.acceptConnection(endpointId) }
-        guest.startHosting { endpointId, _ -> guest.acceptConnection(endpointId) }
+        host.startDiscovery { endpointId, _ -> host.acceptConnection(endpointId); host.confirmConnection(endpointId) }
+        guest.startHosting { endpointId, _, _ -> guest.acceptConnection(endpointId) }
 
         assertEquals(ConnectionStatus.CONNECTED, host.connectionStatus().first { it == ConnectionStatus.CONNECTED })
     }
@@ -52,7 +52,7 @@ class FakeConnectionTransportTest {
         val host = FakeConnectionTransport()
         val guest = FakeConnectionTransport()
         host.linkTo(guest)
-        guest.startHosting { _, _ -> }
+        guest.startHosting { _, _, _ -> }
         host.startDiscovery { endpointId, _ -> host.acceptConnection(endpointId) }
         guest.acceptConnection("host-endpoint")
 
@@ -73,8 +73,8 @@ class FakeConnectionTransportTest {
         val host = FakeConnectionTransport()
         val guest = FakeConnectionTransport()
         host.linkTo(guest)
-        host.startHosting { endpointId, _ -> host.acceptConnection(endpointId) }
-        guest.startDiscovery { endpointId, _ -> guest.acceptConnection(endpointId) }
+        host.startHosting { endpointId, _, _ -> host.acceptConnection(endpointId) }
+        guest.startDiscovery { endpointId, _ -> guest.acceptConnection(endpointId); guest.confirmConnection(endpointId) }
         assertEquals(ConnectionStatus.CONNECTED, guest.connectionStatus().first())
 
         host.disconnect()
@@ -90,7 +90,7 @@ class FakeConnectionTransportTest {
         val b = FakeConnectionTransport()
         a.linkTo(b)
         var staleHostRequests = 0
-        a.startHosting { endpointId, _ -> staleHostRequests++; a.acceptConnection(endpointId) }
+        a.startHosting { endpointId, _, _ -> staleHostRequests++; a.acceptConnection(endpointId) }
         b.startDiscovery { endpointId, _ -> b.acceptConnection(endpointId) }
         val requestsWhileHosting = staleHostRequests
         a.disconnect()
@@ -100,9 +100,29 @@ class FakeConnectionTransportTest {
         assertEquals(requestsWhileHosting, staleHostRequests)
 
         // ...and the roles can swap for a second pairing.
-        b.startHosting { endpointId, _ -> b.acceptConnection(endpointId) }
-        a.startDiscovery { endpointId, _ -> a.acceptConnection(endpointId) }
+        b.startHosting { endpointId, _, _ -> b.acceptConnection(endpointId) }
+        a.startDiscovery { endpointId, _ -> a.acceptConnection(endpointId); a.confirmConnection(endpointId) }
         assertEquals(ConnectionStatus.CONNECTED, a.connectionStatus().first())
         assertEquals(ConnectionStatus.CONNECTED, b.connectionStatus().first())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `both sides of a pairing see the identical authentication code`() = runTest {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+
+        var hostSeenCode: String? = null
+        var guestSeenCode: String? = null
+        host.startHosting { endpointId, _, authenticationDigits ->
+            hostSeenCode = authenticationDigits
+            host.acceptConnection(endpointId)
+        }
+        guest.startDiscovery { endpointId, _ ->
+            guest.acceptConnection(endpointId) { authenticationDigits -> guestSeenCode = authenticationDigits }
+        }
+
+        assertEquals(hostSeenCode, guestSeenCode)
     }
 }

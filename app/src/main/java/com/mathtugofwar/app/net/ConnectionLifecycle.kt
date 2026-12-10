@@ -10,7 +10,14 @@ import kotlinx.coroutines.launch
 /** UI-facing state for an incoming pairing request the local device has not yet responded to. */
 sealed class IncomingConnectionState {
     object Idle : IncomingConnectionState()
-    data class Pending(val endpointId: String, val endpointName: String) : IncomingConnectionState()
+
+    /**
+     * [authenticationDigits] is Nearby's short code for this specific handshake, identical to
+     * what the other side sees (via [OutgoingConnectionState.Pending]) -- shown to the player so
+     * they can confirm it against their friend's screen before accepting.
+     */
+    data class Pending(val endpointId: String, val endpointName: String, val authenticationDigits: String) :
+        IncomingConnectionState()
 }
 
 /**
@@ -30,8 +37,8 @@ class IncomingConnectionGate(
     val state: StateFlow<IncomingConnectionState> = _state.asStateFlow()
 
     init {
-        transport.startHosting(onStartFailed) { endpointId, endpointName ->
-            _state.value = IncomingConnectionState.Pending(endpointId, endpointName)
+        transport.startHosting(onStartFailed) { endpointId, endpointName, authenticationDigits ->
+            _state.value = IncomingConnectionState.Pending(endpointId, endpointName, authenticationDigits)
         }
     }
 
@@ -47,6 +54,52 @@ class IncomingConnectionGate(
         val pending = _state.value as? IncomingConnectionState.Pending ?: return
         transport.rejectConnection(pending.endpointId)
         _state.value = IncomingConnectionState.Idle
+    }
+}
+
+/** UI-facing state for a connection the local device requested but has not yet confirmed. */
+sealed class OutgoingConnectionState {
+    object Idle : OutgoingConnectionState()
+
+    /** [authenticationDigits] is identical to what [IncomingConnectionState.Pending] shows the other side. */
+    data class Pending(val endpointId: String, val endpointName: String, val authenticationDigits: String) :
+        OutgoingConnectionState()
+}
+
+/**
+ * The discoverer-side mirror of [IncomingConnectionGate]: gates a requested connection behind an
+ * explicit confirm/reject of its [ConnectionTransport.acceptConnection] `onConnectionPending`
+ * code, instead of completing the handshake the instant the player taps a discovered device.
+ *
+ * Unlike [IncomingConnectionGate], this doesn't register anything at construction -- there is
+ * nothing to wait for until the player actually taps a device row. Call [request] for that tap;
+ * it forwards to [ConnectionTransport.acceptConnection] and moves [state] to `Pending` once the
+ * code is ready.
+ */
+class OutgoingConnectionGate(private val transport: ConnectionTransport) {
+
+    private val _state = MutableStateFlow<OutgoingConnectionState>(OutgoingConnectionState.Idle)
+    val state: StateFlow<OutgoingConnectionState> = _state.asStateFlow()
+
+    /** Requests a connection to [endpointId]/[endpointName] (the player's tap on its row). */
+    fun request(endpointId: String, endpointName: String) {
+        transport.acceptConnection(endpointId) { authenticationDigits ->
+            _state.value = OutgoingConnectionState.Pending(endpointId, endpointName, authenticationDigits)
+        }
+    }
+
+    /** Confirms the pending request (if any) on [transport] and returns [state] to [OutgoingConnectionState.Idle]. */
+    fun confirm() {
+        val pending = _state.value as? OutgoingConnectionState.Pending ?: return
+        transport.confirmConnection(pending.endpointId)
+        _state.value = OutgoingConnectionState.Idle
+    }
+
+    /** Rejects the pending request (if any) on [transport] and returns [state] to [OutgoingConnectionState.Idle]. */
+    fun reject() {
+        val pending = _state.value as? OutgoingConnectionState.Pending ?: return
+        transport.rejectConnection(pending.endpointId)
+        _state.value = OutgoingConnectionState.Idle
     }
 }
 

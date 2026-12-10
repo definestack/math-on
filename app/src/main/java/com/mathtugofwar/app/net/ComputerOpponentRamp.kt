@@ -1,6 +1,4 @@
-﻿package com.mathtugofwar.app.net
-
-import com.mathtugofwar.app.domain.ComputerStrength
+package com.mathtugofwar.app.net
 
 /**
  * The computer opponent's pull pacing: starts fair, shortens toward a hard floor as the match
@@ -35,11 +33,5 @@ class ComputerOpponentRamp(
         const val DEFAULT_BASELINE_MS: Long = 4000
         const val DEFAULT_FLOOR_MS: Long = 2000
         const val DEFAULT_FACTOR: Double = 0.95
-
-        fun forStrength(strength: ComputerStrength): ComputerOpponentRamp = when (strength) {
-            ComputerStrength.BEGINNER -> ComputerOpponentRamp(baselineMs = 9000, floorMs = 5000, factor = 0.97)
-            ComputerStrength.INTERMEDIATE -> ComputerOpponentRamp(baselineMs = 6000, floorMs = 3000, factor = 0.96)
-            ComputerStrength.HARD -> ComputerOpponentRamp()
-        }
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_wood_ring">#6B4423</color>
+    <color name="icon_flag_red">#D94A3A</color>
+    <!-- Matches the color JungleBackground's radial sky gradient renders at the screen's exact
+         center, where the system SplashScreen API centers windowSplashScreenAnimatedIcon, so the
+         handoff from the system splash straight into the Lobby (which uses JungleBackground too)
+         doesn't read as a color jump between two different screens. -->
+    <color name="splash_background">#D9EEC3</color>
+</resources>

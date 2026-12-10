@@ -1,7 +1,5 @@
 package com.mathtugofwar.app.ui.roster
 
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mathtugofwar.app.domain.Animal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,12 +31,28 @@ class RosterPickScreenTest {
     }
 
     @Test
-    fun `confirm is disabled until a pick is made, then invokes onPicked with that animal`() {
+    fun `tapping a card invokes onPicked with that animal immediately, with no separate Confirm step`() {
         var picked: Animal? = null
         composeRule.setContent { RosterPickScreen(onPicked = { picked = it }) }
-        composeRule.onNodeWithText("Confirm").assertIsNotEnabled()
+        composeRule.onNodeWithText("Confirm").assertDoesNotExist()
         composeRule.onNodeWithTag("roster-card-${Animal.KOALA}").performClick()
-        composeRule.onNodeWithText("Confirm").assertIsEnabled().performClick()
         assertEquals(Animal.KOALA, picked)
+    }
+
+    @Test
+    fun `shows a heading and each animal's species label`() {
+        composeRule.setContent { RosterPickScreen(onPicked = {}) }
+        composeRule.onNodeWithText("Choose your animal").assertExists()
+        Animal.entries.forEach { animal ->
+            composeRule.onNodeWithText(animal.name.lowercase().replaceFirstChar { it.uppercaseChar() }).assertExists()
+        }
+    }
+
+    @Test
+    fun `the Home button calls onBack`() {
+        var backCalled = false
+        composeRule.setContent { RosterPickScreen(onPicked = {}, onBack = { backCalled = true }) }
+        composeRule.onNodeWithTag("home-button").performClick()
+        assertTrue(backCalled)
     }
 }
