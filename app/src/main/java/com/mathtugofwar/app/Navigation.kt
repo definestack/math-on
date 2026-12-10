@@ -74,8 +74,9 @@ private sealed interface Screen {
 
 /**
  * The single navigation host: `Lobby -> RosterPick -> DifficultyPick/GuestDifficultyNotice ->
- * WaitingForOpponent -> Game -> Result`, all over one [transport] for the whole app lifetime.
- * Nothing after the lobby re-pairs, except going back to the lobby after a lost connection.
+ * ComputerStrengthPick (solo only) -> WaitingForOpponent -> Game -> Result`, all over one
+ * [transport] for the whole app lifetime. Nothing after the lobby re-pairs, except going back to
+ * the lobby after a lost connection.
  *
  * Roster picks: each side sends [GameMessage.RosterPick] as soon as it confirms, and never waits
  * for the opponent's. Their pick is drawn as soon as it arrives (see [MessageRouter]).
@@ -86,6 +87,9 @@ private sealed interface Screen {
  * for that message (via [MessageRouter.hostTierChoice]) and displays it. Both sides then use that
  * one shared tier for the match. (Play vs Computer is unaffected: the human is always HOST there,
  * picks on [Screen.DifficultyPick] as normal, and the computer opponent ignores DifficultyPick.)
+ * Solo play then continues to [Screen.ComputerStrengthPick], which applies the chosen
+ * [ComputerStrength] to the [ComputerOpponentTransport]'s ramp, before proceeding to the normal
+ * start-match handshake; two-player mode skips that screen entirely.
  *
  * Start handshake, for a match that follows a difficulty pick (the first match, and the first
  * after "Choose New Team"). Kids pick at different speeds, so neither side may start alone. Like
