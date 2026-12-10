@@ -685,6 +685,18 @@ class NavigationTest {
         composeRule.onNodeWithText("You are: Captain Fox").assertExists()
     }
 
+    @Test
+    fun `the Settings screen's How to Play button reaches Help, and its Home button returns to the Lobby`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Settings").performScrollTo().performClick()
+        composeRule.onNodeWithText("How to Play").performScrollTo().performClick()
+        composeRule.onNodeWithText("Playing with a Friend").assertExists()
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertExists()
+    }
+
     /** Pairs as the host and picks Fox + Sprout, stopping at the start handshake (guest not ready). */
     private fun pairAsHostAndPick(host: FakeConnectionTransport, guest: FakeConnectionTransport) {
         composeRule.onNodeWithText("Host Game").performClick()

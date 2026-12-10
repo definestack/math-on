@@ -40,6 +40,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the How to Play button calls onHelp`() {
+        var helpCount = 0
+        composeRule.setContent {
+            SettingsScreen(currentUsername = "Fox 42", onSave = {}, onHelp = { helpCount++ })
+        }
+        composeRule.onNodeWithText("How to Play").performClick()
+        assertEquals(1, helpCount)
+    }
+
+    @Test
     fun `the Home button calls onHome`() {
         var homeCount = 0
         composeRule.setContent {

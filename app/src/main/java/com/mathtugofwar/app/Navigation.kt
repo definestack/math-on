@@ -37,6 +37,7 @@ import com.mathtugofwar.app.ui.difficulty.DifficultyNoticeScreen
 import com.mathtugofwar.app.ui.difficulty.DifficultyPickScreen
 import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
 import com.mathtugofwar.app.ui.game.GameScreen
+import com.mathtugofwar.app.ui.help.HelpScreen
 import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
@@ -67,6 +68,7 @@ private sealed interface Screen {
     data class Result(val myAnimal: Animal, val myTier: DifficultyTier, val didWin: Boolean) : Screen
     data object Stats : Screen
     data object Settings : Screen
+    data object Help : Screen
 }
 
 /**
@@ -430,8 +432,11 @@ fun MathTugOfWarApp(
                     usernameStore.setUsername(name)
                     screen = Screen.Lobby
                 },
+                onHelp = { screen = Screen.Help },
                 onHome = { screen = Screen.Lobby },
             )
+
+            Screen.Help -> HelpScreen(onHome = ::backToLobby)
         }
     }
 
