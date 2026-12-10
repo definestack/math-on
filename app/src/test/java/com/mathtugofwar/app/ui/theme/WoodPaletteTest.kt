@@ -33,10 +33,10 @@ class WoodPaletteTest {
     }
 
     @Test
-    fun `PlankButton accepts an accent color override for its gradient`() {
+    fun `PlankButton accepts a plankStyle override for its texture`() {
         var clicked = false
         composeRule.setContent {
-            PlankButton(onClick = { clicked = true }, accentTop = Color.Green, accentBottom = Color.Blue) {
+            PlankButton(onClick = { clicked = true }, plankStyle = WoodenPlankStyle.Default.tinted(Color.Green)) {
                 Text("OK")
             }
         }

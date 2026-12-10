@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
@@ -42,7 +41,6 @@ import com.mathtugofwar.app.ui.lobby.LobbyScreen
 import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
 import com.mathtugofwar.app.ui.settings.SettingsScreen
-import com.mathtugofwar.app.ui.splash.SplashScreen
 import com.mathtugofwar.app.ui.stats.StatsScreen
 import com.mathtugofwar.app.ui.theme.ForestDialog
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -58,12 +56,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** How long [Screen.Splash] stays up before [MathTugOfWarApp] advances to the Lobby on its own. */
-internal const val SPLASH_DURATION_MS = 1500L
-
 /** The app's screens, in flow order. Each carries exactly the picks made so far. */
 private sealed interface Screen {
-    data object Splash : Screen
     data object Lobby : Screen
     data object RosterPick : Screen
     data class DifficultyPick(val myAnimal: Animal) : Screen
@@ -167,7 +161,7 @@ fun MathTugOfWarApp(
     val disconnectWatcher = remember(activeTransport) { DisconnectWatcher(activeTransport, appScope) }
     var connectionLost by remember { mutableStateOf(false) }
 
-    var screen by remember { mutableStateOf<Screen>(Screen.Splash) }
+    var screen by remember { mutableStateOf<Screen>(Screen.Lobby) }
     var mySide by remember { mutableStateOf(Side.HOST) }
     var activeMatch by remember { mutableStateOf<ActiveMatch?>(null) }
     // Host only: the guest has picked its difficulty for the upcoming match (start handshake).
@@ -329,24 +323,8 @@ fun MathTugOfWarApp(
         statsStore.reconcileDanglingMatch()
     }
 
-    // Driven by the frame clock (not kotlinx.coroutines.delay): Compose's test tooling only
-    // auto-advances frame-based work while idling, not real-time coroutine delays, so a splash
-    // timer built on delay() would never resolve under ComposeTestRule's default auto-advancing
-    // clock and would hang every other screen's tests at the splash.
-    LaunchedEffect(Unit) {
-        var startNanos = -1L
-        while (true) {
-            val nanos = withFrameNanos { it }
-            if (startNanos < 0) startNanos = nanos
-            if (nanos - startNanos >= SPLASH_DURATION_MS * 1_000_000L) break
-        }
-        if (screen == Screen.Splash) screen = Screen.Lobby
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         when (val current = screen) {
-            Screen.Splash -> SplashScreen()
-
             Screen.Lobby -> LobbyScreen(
                 transport = activeTransport,
                 localDisplayName = displayName,

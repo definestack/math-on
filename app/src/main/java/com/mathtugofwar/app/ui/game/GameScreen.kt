@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,12 +62,12 @@ import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.HostTeamColor
 import com.mathtugofwar.app.ui.theme.PlankButton
-import com.mathtugofwar.app.ui.theme.PlankDark
-import com.mathtugofwar.app.ui.theme.PlankLight
 import com.mathtugofwar.app.ui.theme.PlankPanel
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.PoleColor
 import com.mathtugofwar.app.ui.theme.RopeColor
+import com.mathtugofwar.app.ui.theme.WoodenPlankStyle
+import com.mathtugofwar.app.ui.theme.tinted
 
 private val CRITTER_SIZE = 40.dp
 private val KEY_HEIGHT = 44.dp
@@ -177,8 +180,22 @@ fun GameScreen(
     // Positive when this player's side is ahead, regardless of whether it is HOST or GUEST.
     val pullTowardMe = if (mySide == Side.HOST) matchState.pullCount else -matchState.pullCount
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        GameBackground(modifier = Modifier.fillMaxSize())
+    // GameBackground's grass horizon needs to land exactly where the critters' feet render, but
+    // that position depends on this screen's actual measured layout (device size/density, system
+    // font scale, nav-bar insets) -- a fixed fraction only ever matches one specific combination of
+    // those (see GameBackground's doc comment). This Box is edge-to-edge with no padding of its
+    // own, so its own height is the full window height and the rope scene's position within it
+    // (via positionInWindow()) is directly comparable to it.
+    var windowHeightPx by remember { mutableFloatStateOf(0f) }
+    var groundLineYInWindow by remember { mutableFloatStateOf(0f) }
+    val groundTopFraction = if (windowHeightPx > 0f) (groundLineYInWindow / windowHeightPx) else 0.4f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { windowHeightPx = it.size.height.toFloat() },
+    ) {
+        GameBackground(modifier = Modifier.fillMaxSize(), groundTopFraction = groundTopFraction)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -201,6 +218,7 @@ fun GameScreen(
                 myTeamColor = teamColorFor(mySide),
                 opponentAnimal = opponentAnimal,
                 opponentTeamColor = teamColorFor(mySide.opponent()),
+                onFeetPositioned = { groundLineYInWindow = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -312,6 +330,7 @@ private fun RopeScene(
     myTeamColor: Color,
     opponentAnimal: Animal,
     opponentTeamColor: Color,
+    onFeetPositioned: (yInWindow: Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pullFraction by animateFloatAsState(
@@ -345,7 +364,11 @@ private fun RopeScene(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(sceneHeight),
+                .height(sceneHeight)
+                // This box's bottom edge is exactly where the critters' feet render (they're
+                // BottomStart-aligned within it) -- reporting it in window coordinates lets
+                // GameScreen tell GameBackground exactly where its grass horizon must land.
+                .onGloballyPositioned { onFeetPositioned(it.positionInWindow().y + it.size.height) },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val ropePath = Path().apply {
@@ -467,8 +490,7 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
             KeypadKey(
                 label = "OK",
                 tag = "keypad-submit",
-                accentTop = HostTeamColor,
-                accentBottom = HostTeamColor,
+                plankStyle = WoodenPlankStyle.Default.tinted(HostTeamColor),
                 enabled = enabled,
                 onClick = onSubmit,
             )
@@ -480,16 +502,14 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
 private fun RowScope.KeypadKey(
     label: String,
     tag: String,
-    accentTop: Color = PlankLight,
-    accentBottom: Color = PlankDark,
+    plankStyle: WoodenPlankStyle = WoodenPlankStyle.Default,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     PlankButton(
         onClick = onClick,
         enabled = enabled,
-        accentTop = accentTop,
-        accentBottom = accentBottom,
+        plankStyle = plankStyle,
         modifier = Modifier
             .weight(1f)
             .height(KEY_HEIGHT)

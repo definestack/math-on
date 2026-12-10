@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
-import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.theme.PlankDark
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.WoodCard
@@ -41,23 +40,25 @@ import com.mathtugofwar.app.ui.theme.WoodCard
 /**
  * Fixed per-tier card height: tall enough for the icon badge and a two-line description without
  * clipping, but kept compact -- a fixed height (rather than wrap-content) keeps each card's size
- * statically known up front, and the *total* height of four cards plus the heading and Confirm
- * button must stay within the screen's available space: letting this column grow taller than its
- * viewport (with the centered, scrollable Arrangement this screen uses) was observed to leave
- * whatever overflows measured but never placed (Compose laid it out with a real size but a
- * zero/unset position), silently breaking clicks on it.
+ * statically known up front, and the *total* height of four cards plus the heading must stay
+ * within the screen's available space: letting this column grow taller than its viewport (with
+ * the centered, scrollable Arrangement this screen uses) was observed to leave whatever overflows
+ * measured but never placed (Compose laid it out with a real size but a zero/unset position),
+ * silently breaking clicks on it.
  */
 private val TIER_CARD_HEIGHT = 72.dp
 
 /**
  * Lets a player pick their match difficulty from the four [DifficultyTier]s.
  *
- * Selection is single-choice: tapping a card selects only that one, deselecting any previous
- * pick. "Confirm" is disabled until a pick is made, and calls [onPicked] with the selected
- * [DifficultyTier] when tapped. [onHome] is this screen's Home button, returning to the Lobby.
+ * Tapping a card picks it immediately and calls [onPicked] -- there is no separate Confirm step,
+ * since a card tap already is the confirming action and a second tap on top of it was just an
+ * extra click. [onHome] is this screen's Home button, returning to the Lobby.
  */
 @Composable
 fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit, onHome: () -> Unit = {}) {
+    // Tracked only so a tapped card shows its selected (gold-border) state for the brief moment
+    // before onPicked navigates away, rather than for gating a Confirm button.
     var selected by remember { mutableStateOf<DifficultyTier?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -77,7 +78,10 @@ fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit, onHome: () -> Unit 
                     val isSelected = tier == selected
                     WoodCard(
                         selected = isSelected,
-                        onClick = { selected = tier },
+                        onClick = {
+                            selected = tier
+                            onPicked(tier)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(TIER_CARD_HEIGHT)
@@ -109,14 +113,6 @@ fun DifficultyPickScreen(onPicked: (DifficultyTier) -> Unit, onHome: () -> Unit 
                         }
                     }
                 }
-            }
-
-            PlankButton(
-                onClick = { selected?.let(onPicked) },
-                enabled = selected != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Confirm")
             }
         }
         HomeButton(
