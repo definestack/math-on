@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.ComputerStrength
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.net.ComputerOpponentTransport
@@ -43,6 +44,7 @@ import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
 import com.mathtugofwar.app.ui.settings.SettingsScreen
 import com.mathtugofwar.app.ui.stats.StatsScreen
+import com.mathtugofwar.app.ui.strength.ComputerStrengthPickScreen
 import com.mathtugofwar.app.ui.theme.ForestDialog
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
@@ -62,6 +64,7 @@ private sealed interface Screen {
     data object Lobby : Screen
     data object RosterPick : Screen
     data class DifficultyPick(val myAnimal: Animal) : Screen
+    data class ComputerStrengthPick(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class GuestDifficultyNotice(val myAnimal: Animal) : Screen
     data class WaitingForOpponent(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
@@ -73,8 +76,9 @@ private sealed interface Screen {
 
 /**
  * The single navigation host: `Lobby -> RosterPick -> DifficultyPick/GuestDifficultyNotice ->
- * WaitingForOpponent -> Game -> Result`, all over one [transport] for the whole app lifetime.
- * Nothing after the lobby re-pairs, except going back to the lobby after a lost connection.
+ * ComputerStrengthPick (solo only) -> WaitingForOpponent -> Game -> Result`, all over one
+ * [transport] for the whole app lifetime. Nothing after the lobby re-pairs, except going back to
+ * the lobby after a lost connection.
  *
  * Roster picks: each side sends [GameMessage.RosterPick] as soon as it confirms, and never waits
  * for the opponent's. Their pick is drawn as soon as it arrives (see [MessageRouter]).
@@ -85,6 +89,9 @@ private sealed interface Screen {
  * for that message (via [MessageRouter.hostTierChoice]) and displays it. Both sides then use that
  * one shared tier for the match. (Play vs Computer is unaffected: the human is always HOST there,
  * picks on [Screen.DifficultyPick] as normal, and the computer opponent ignores DifficultyPick.)
+ * Solo play then continues to [Screen.ComputerStrengthPick], which applies the chosen
+ * [ComputerStrength] to the [ComputerOpponentTransport]'s ramp, before proceeding to the normal
+ * start-match handshake; two-player mode skips that screen entirely.
  *
  * Start handshake, for a match that follows a difficulty pick (the first match, and the first
  * after "Choose New Team"). Kids pick at different speeds, so neither side may start alone. Like
@@ -365,7 +372,19 @@ fun MathTugOfWarApp(
             is Screen.DifficultyPick -> DifficultyPickScreen(
                 onPicked = { tier ->
                     router.send(GameMessage.DifficultyPick(Side.HOST, tier))
-                    onLocalDifficultyPicked(current.myAnimal, tier)
+                    if (activeTransport is ComputerOpponentTransport) {
+                        screen = Screen.ComputerStrengthPick(current.myAnimal, tier)
+                    } else {
+                        onLocalDifficultyPicked(current.myAnimal, tier)
+                    }
+                },
+                onHome = ::backToLobby,
+            )
+
+            is Screen.ComputerStrengthPick -> ComputerStrengthPickScreen(
+                onPicked = { strength ->
+                    (activeTransport as ComputerOpponentTransport).applyStrength(strength)
+                    onLocalDifficultyPicked(current.myAnimal, current.myTier)
                 },
                 onHome = ::backToLobby,
             )
