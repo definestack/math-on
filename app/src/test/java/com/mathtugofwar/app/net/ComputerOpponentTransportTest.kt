@@ -1,6 +1,7 @@
 package com.mathtugofwar.app.net
 
 import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.ComputerStrength
 import com.mathtugofwar.app.domain.Side
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -123,5 +124,26 @@ class ComputerOpponentTransportTest {
         runCurrent()
 
         assertNotNull(engine.matchState.value.winner) // still a single, unchanged winner -- no crash
+    }
+
+    @Test
+    fun `applyStrength swaps to the new strength's baseline`() = runTest {
+        val computer = ComputerOpponentTransport(scope = backgroundScope)
+        computer.applyStrength(ComputerStrength.BEGINNER)
+        assertEquals(9000L, computer.currentRampIntervalMsForTest())
+    }
+
+    @Test
+    fun `a strength applied once survives a later resetRamp, as Play Again triggers`() = runTest {
+        val computer = ComputerOpponentTransport(scope = backgroundScope)
+        computer.applyStrength(ComputerStrength.BEGINNER)
+        val engine = GameEngine(computer, isHost = true, scope = this + Job())
+        runCurrent()
+        engine.submitCorrectAnswer() // tightens the ramp away from baseline
+        runCurrent()
+
+        computer.resetRamp() // what startMatch() calls on every match/rematch
+
+        assertEquals(9000L, computer.currentRampIntervalMsForTest()) // back to BEGINNER's baseline, not HARD's
     }
 }

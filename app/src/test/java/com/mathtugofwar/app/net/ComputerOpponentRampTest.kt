@@ -1,5 +1,6 @@
 package com.mathtugofwar.app.net
 
+import com.mathtugofwar.app.domain.ComputerStrength
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,5 +27,32 @@ class ComputerOpponentRampTest {
         ramp.onPull()
         ramp.reset()
         assertEquals(2500L, ramp.currentIntervalMs)
+    }
+
+    @Test
+    fun `forStrength HARD matches today's existing default ramp exactly`() {
+        val hard = ComputerOpponentRamp.forStrength(ComputerStrength.HARD)
+        assertEquals(ComputerOpponentRamp.DEFAULT_BASELINE_MS, hard.currentIntervalMs)
+        hard.onPull()
+        val default = ComputerOpponentRamp()
+        default.onPull()
+        assertEquals(default.currentIntervalMs, hard.currentIntervalMs)
+    }
+
+    @Test
+    fun `forStrength BEGINNER starts slower than INTERMEDIATE, which starts slower than HARD`() {
+        val beginner = ComputerOpponentRamp.forStrength(ComputerStrength.BEGINNER)
+        val intermediate = ComputerOpponentRamp.forStrength(ComputerStrength.INTERMEDIATE)
+        val hard = ComputerOpponentRamp.forStrength(ComputerStrength.HARD)
+        assertEquals(9000L, beginner.currentIntervalMs)
+        assertEquals(6000L, intermediate.currentIntervalMs)
+        assertEquals(4000L, hard.currentIntervalMs)
+    }
+
+    @Test
+    fun `forStrength BEGINNER floors at a slower pace than HARD after many pulls`() {
+        val beginner = ComputerOpponentRamp.forStrength(ComputerStrength.BEGINNER)
+        repeat(200) { beginner.onPull() }
+        assertEquals(5000L, beginner.currentIntervalMs)
     }
 }
