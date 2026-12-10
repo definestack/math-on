@@ -1,6 +1,7 @@
 package com.mathtugofwar.app.net
 
 import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.ComputerStrength
 import com.mathtugofwar.app.domain.Side
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,7 +52,7 @@ import kotlin.random.Random
  */
 class ComputerOpponentTransport(
     private val scope: CoroutineScope,
-    private val ramp: ComputerOpponentRamp = ComputerOpponentRamp(),
+    private var ramp: ComputerOpponentRamp = ComputerOpponentRamp(),
     private val random: Random = Random,
     private val startupGraceMs: Long = 0L,
 ) : ConnectionTransport {
@@ -84,6 +85,12 @@ class ComputerOpponentTransport(
         ramp.reset()
         rampJob?.cancel()
         startRamp()
+    }
+
+    /** Swaps to the ramp for [strength], replacing whatever was configured before, and restarts the timer at its baseline. */
+    fun applyStrength(strength: ComputerStrength) {
+        ramp = ComputerOpponentRamp.forStrength(strength)
+        resetRamp()
     }
 
     /** Test-only: the ramp's current interval, to assert on its pacing without a real timer. */
