@@ -37,7 +37,12 @@ import com.mathtugofwar.app.ui.theme.PlankButton
  * blank name and calls [onSave] with the trimmed text.
  */
 @Composable
-fun SettingsScreen(currentUsername: String, onSave: (String) -> Unit, onHome: () -> Unit = {}) {
+fun SettingsScreen(
+    currentUsername: String,
+    onSave: (String) -> Unit,
+    onHelp: () -> Unit = {},
+    onHome: () -> Unit = {},
+) {
     var text by remember { mutableStateOf(currentUsername) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -67,6 +72,12 @@ fun SettingsScreen(currentUsername: String, onSave: (String) -> Unit, onHome: ()
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Save")
+            }
+            PlankButton(
+                onClick = onHelp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("How to Play")
             }
         }
         HomeButton(
