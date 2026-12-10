@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.ComputerStrength
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.net.ComputerOpponentTransport
@@ -42,6 +43,7 @@ import com.mathtugofwar.app.ui.result.ResultScreen
 import com.mathtugofwar.app.ui.roster.RosterPickScreen
 import com.mathtugofwar.app.ui.settings.SettingsScreen
 import com.mathtugofwar.app.ui.stats.StatsScreen
+import com.mathtugofwar.app.ui.strength.ComputerStrengthPickScreen
 import com.mathtugofwar.app.ui.theme.ForestDialog
 import com.mathtugofwar.app.ui.theme.PlankButton
 import com.mathtugofwar.app.ui.waiting.WaitingForOpponentScreen
@@ -61,6 +63,7 @@ private sealed interface Screen {
     data object Lobby : Screen
     data object RosterPick : Screen
     data class DifficultyPick(val myAnimal: Animal) : Screen
+    data class ComputerStrengthPick(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class GuestDifficultyNotice(val myAnimal: Animal) : Screen
     data class WaitingForOpponent(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
     data class Game(val myAnimal: Animal, val myTier: DifficultyTier) : Screen
@@ -363,7 +366,19 @@ fun MathTugOfWarApp(
             is Screen.DifficultyPick -> DifficultyPickScreen(
                 onPicked = { tier ->
                     router.send(GameMessage.DifficultyPick(Side.HOST, tier))
-                    onLocalDifficultyPicked(current.myAnimal, tier)
+                    if (activeTransport is ComputerOpponentTransport) {
+                        screen = Screen.ComputerStrengthPick(current.myAnimal, tier)
+                    } else {
+                        onLocalDifficultyPicked(current.myAnimal, tier)
+                    }
+                },
+                onHome = ::backToLobby,
+            )
+
+            is Screen.ComputerStrengthPick -> ComputerStrengthPickScreen(
+                onPicked = { strength ->
+                    (activeTransport as ComputerOpponentTransport).applyStrength(strength)
+                    onLocalDifficultyPicked(current.myAnimal, current.myTier)
                 },
                 onHome = ::backToLobby,
             )

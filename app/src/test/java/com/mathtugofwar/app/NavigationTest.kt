@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.mathtugofwar.app.domain.Animal
+import com.mathtugofwar.app.domain.ComputerStrength
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
 import com.mathtugofwar.app.domain.WIN_THRESHOLD
@@ -514,10 +515,65 @@ class NavigationTest {
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
         composeRule.onNode(hasText("Waiting for", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Play vs Computer shows a Computer Strength screen, separate from the math-level screen`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+
+        ComputerStrength.entries.forEach { strength ->
+            composeRule.onNodeWithTag("strength-card-$strength").assertExists()
+        }
+        composeRule.onNodeWithText("Choose your difficulty").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a human-vs-human match never reaches a Computer Strength screen`() {
+        val host = FakeConnectionTransport()
+        val guest = FakeConnectionTransport()
+        host.linkTo(guest)
+        composeRule.setContent { MathTugOfWarApp(transport = host) }
+        pairAsHostAndPick(host, guest)
+
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Choose New Team after a solo match re-shows the Computer Strength screen`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").performClick()
+        winMatchByAnsweringOnKeypad()
+        composeRule.onNodeWithText("Choose New Team").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.PENGUIN}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").assertExists()
+    }
+
+    @Test
+    fun `Play Again in solo mode returns straight to a fresh match, without re-asking Computer Strength`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+        composeRule.onNodeWithText("Play vs Computer").performClick()
+        composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
+        composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.BEGINNER}").performClick()
+        winMatchByAnsweringOnKeypad()
+
+        composeRule.onNodeWithText("Play Again").performClick()
+
+        composeRule.onNodeWithTag("equation-text").assertExists()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.BEGINNER}").assertDoesNotExist()
     }
 
     // Regression for a review finding: Choose New Team sends GameMessage.NewTeamRequest, which
@@ -529,11 +585,13 @@ class NavigationTest {
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").performClick()
         winMatchByAnsweringOnKeypad()
 
         composeRule.onNodeWithText("Choose New Team").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.PENGUIN}").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("equation-text").assertExists()
@@ -612,6 +670,7 @@ class NavigationTest {
         composeRule.onNodeWithText("Play vs Computer").performClick()
         composeRule.onNodeWithTag("roster-card-${Animal.FOX}").performClick()
         composeRule.onNodeWithTag("tier-card-${DifficultyTier.SPROUT}").performClick()
+        composeRule.onNodeWithTag("strength-card-${ComputerStrength.HARD}").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("quit-button").performClick()
