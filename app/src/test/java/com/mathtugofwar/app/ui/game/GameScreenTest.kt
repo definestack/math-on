@@ -309,8 +309,13 @@ class GameScreenTest {
         val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
         val zeroBottom = composeRule.onNodeWithTag("keypad-digit-0").fetchSemanticsNode().boundsInRoot.bottom
         val gapPx = rootBottom - zeroBottom
-        val thresholdPx = with(composeRule.density) { 20.dp.toPx() }
-        assertTrue(gapPx >= thresholdPx)
+        // A lower bound alone also passes if the 0 key gets pushed off-screen entirely
+        // (zeroBottom -> 0, so gapPx -> rootBottom, a large number). The upper bound closes that
+        // case: the target is exactly 28dp, so a comfortable band around it still fails if the
+        // grid collapses instead of keeping its margin.
+        val lowPx = with(composeRule.density) { 20.dp.toPx() }
+        val highPx = with(composeRule.density) { 40.dp.toPx() }
+        assertTrue(gapPx in lowPx..highPx)
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
