@@ -24,7 +24,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Robolectric's default virtual window (320x470px) is far smaller than any real device (see
+// docs/screenshots/05-game.png) and leaves only a sliver of height for RopeScene's weight(1f)
+// after the keypad area's fixed-height content -- a realistic phone size avoids that collapsing
+// to 0 and gives the rope-scene geometry tests below room to mean something.
+@Config(qualifiers = "w360dp-h640dp")
 @RunWith(RobolectricTestRunner::class)
 class GameScreenTest {
 
@@ -189,23 +195,39 @@ class GameScreenTest {
         composeRule.onNodeWithTag("countdown-overlay").assertExists()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("3")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("2")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("1")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
         composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsEnabled()
         // Nothing tapped during the countdown reached the engine.
         assertEquals(0, engine.matchState.value.pullCount)
+    }
+
+    @Test
+    fun `the OK button is taller than a digit key`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val digitHeight = composeRule.onNodeWithTag("keypad-digit-1").fetchSemanticsNode().size.height
+        val submitHeight = composeRule.onNodeWithTag("keypad-submit").fetchSemanticsNode().size.height
+        assertTrue(submitHeight > digitHeight)
     }
 
     @Test

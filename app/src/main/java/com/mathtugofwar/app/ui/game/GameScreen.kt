@@ -242,10 +242,10 @@ fun GameScreen(
                     modifier = Modifier.testTag("answer-input"),
                 )
             }
+            SubmitButton(onSubmit = ::submit, enabled = countdownSecondsLeft == 0)
             Keypad(
                 onDigit = buffer::digit,
                 onBackspace = buffer::backspace,
-                onSubmit = ::submit,
                 enabled = countdownSecondsLeft == 0,
             )
         }
@@ -468,9 +468,9 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
     }
 }
 
-/** A 3x4 numeric keypad: digits 1-9, then backspace, 0, and submit. Disabled during the countdown. */
+/** A 3x4 numeric keypad: digits 1-9, then backspace and 0. Disabled during the countdown. */
 @Composable
-private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: () -> Unit, enabled: Boolean) {
+private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -487,14 +487,26 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, onSubmit: ()
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             KeypadKey(label = "←", tag = "keypad-backspace", enabled = enabled, onClick = onBackspace)
             KeypadKey(label = "0", tag = "keypad-digit-0", enabled = enabled, onClick = { onDigit(0) })
-            KeypadKey(
-                label = "OK",
-                tag = "keypad-submit",
-                plankStyle = WoodenPlankStyle.Default.tinted(HostTeamColor),
-                enabled = enabled,
-                onClick = onSubmit,
-            )
         }
+    }
+}
+
+/**
+ * A standalone, taller submit action -- promoted out of [Keypad]'s grid so confirming an answer
+ * doesn't require reaching into the grid's corner (see the keypad-accessibility design doc).
+ */
+@Composable
+private fun SubmitButton(onSubmit: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    PlankButton(
+        onClick = onSubmit,
+        enabled = enabled,
+        plankStyle = WoodenPlankStyle.Default.tinted(HostTeamColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .testTag("keypad-submit"),
+    ) {
+        Text("OK", fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
 
