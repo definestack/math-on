@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
@@ -295,6 +297,20 @@ class GameScreenTest {
 
         assertEquals(0, quitCount)
         composeRule.onNodeWithTag("equation-text").assertExists()
+    }
+
+    @Test
+    fun `the digit grid keeps extra breathing room above the bottom safe area`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val zeroBottom = composeRule.onNodeWithTag("keypad-digit-0").fetchSemanticsNode().boundsInRoot.bottom
+        val gapPx = rootBottom - zeroBottom
+        val thresholdPx = with(composeRule.density) { 20.dp.toPx() }
+        assertTrue(gapPx >= thresholdPx)
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
