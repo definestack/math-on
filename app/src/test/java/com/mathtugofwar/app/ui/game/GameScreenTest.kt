@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.mathtugofwar.app.domain.Animal
 import com.mathtugofwar.app.domain.DifficultyTier
 import com.mathtugofwar.app.domain.Side
@@ -24,7 +26,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Robolectric's default virtual window (320x470px) is far smaller than any real device (see
+// docs/screenshots/05-game.png) and leaves only a sliver of height for RopeScene's weight(1f)
+// after the keypad area's fixed-height content -- a realistic phone size avoids that collapsing
+// to 0 and gives the rope-scene geometry tests below room to mean something.
+@Config(qualifiers = "w360dp-h640dp")
 @RunWith(RobolectricTestRunner::class)
 class GameScreenTest {
 
@@ -189,23 +197,69 @@ class GameScreenTest {
         composeRule.onNodeWithTag("countdown-overlay").assertExists()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("3")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("2")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("1")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
         composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
+        composeRule.onNodeWithTag("keypad-submit").assertIsEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsEnabled()
         // Nothing tapped during the countdown reached the engine.
         assertEquals(0, engine.matchState.value.pullCount)
+    }
+
+    @Test
+    fun `Backspace sits in the same row as the typed answer, not down in the digit grid`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val answerTop = composeRule.onNodeWithTag("answer-input").fetchSemanticsNode().boundsInRoot.top
+        val backspaceTop = composeRule.onNodeWithTag("keypad-backspace").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(kotlin.math.abs(answerTop - backspaceTop) < 60f)
+    }
+
+    @Test
+    fun `tapping Backspace removes only the last typed digit`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        composeRule.onNodeWithTag("keypad-digit-4").performClick()
+        composeRule.onNodeWithTag("keypad-digit-2").performClick()
+        composeRule.onNodeWithTag("answer-input").assertTextEquals("42")
+        composeRule.onNodeWithTag("keypad-backspace").performClick()
+        composeRule.onNodeWithTag("answer-input").assertTextEquals("4")
+    }
+
+    @Test
+    fun `the OK button is taller than a digit key`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val digitHeight = composeRule.onNodeWithTag("keypad-digit-1").fetchSemanticsNode().size.height
+        val submitHeight = composeRule.onNodeWithTag("keypad-submit").fetchSemanticsNode().size.height
+        assertTrue(submitHeight > digitHeight)
     }
 
     @Test
@@ -243,6 +297,25 @@ class GameScreenTest {
 
         assertEquals(0, quitCount)
         composeRule.onNodeWithTag("equation-text").assertExists()
+    }
+
+    @Test
+    fun `the digit grid keeps extra breathing room above the bottom safe area`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val zeroBottom = composeRule.onNodeWithTag("keypad-digit-0").fetchSemanticsNode().boundsInRoot.bottom
+        val gapPx = rootBottom - zeroBottom
+        // A lower bound alone also passes if the 0 key gets pushed off-screen entirely
+        // (zeroBottom -> 0, so gapPx -> rootBottom, a large number). The upper bound closes that
+        // case: the target is exactly 28dp, so a comfortable band around it still fails if the
+        // grid collapses instead of keeping its margin.
+        val lowPx = with(composeRule.density) { 20.dp.toPx() }
+        val highPx = with(composeRule.density) { 40.dp.toPx() }
+        assertTrue(gapPx in lowPx..highPx)
     }
 
     /** Solves a Sprout-tier question rendered as e.g. "3 + 4 = ?" or "7 − 2 = ?". */
