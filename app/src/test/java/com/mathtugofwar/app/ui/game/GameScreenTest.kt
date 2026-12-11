@@ -196,26 +196,56 @@ class GameScreenTest {
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("3")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
         composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("2")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
         composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-value").assertTextEquals("1")
         composeRule.onNodeWithTag("keypad-digit-1").assertIsNotEnabled()
         composeRule.onNodeWithTag("keypad-submit").assertIsNotEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsNotEnabled()
 
         composeRule.mainClock.advanceTimeBy(COUNTDOWN_STEP_MS + 100)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("countdown-overlay").assertDoesNotExist()
         composeRule.onNodeWithTag("keypad-digit-1").assertIsEnabled()
         composeRule.onNodeWithTag("keypad-submit").assertIsEnabled()
+        composeRule.onNodeWithTag("keypad-backspace").assertIsEnabled()
         // Nothing tapped during the countdown reached the engine.
         assertEquals(0, engine.matchState.value.pullCount)
+    }
+
+    @Test
+    fun `Backspace sits in the same row as the typed answer, not down in the digit grid`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        val answerTop = composeRule.onNodeWithTag("answer-input").fetchSemanticsNode().boundsInRoot.top
+        val backspaceTop = composeRule.onNodeWithTag("keypad-backspace").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(kotlin.math.abs(answerTop - backspaceTop) < 60f)
+    }
+
+    @Test
+    fun `tapping Backspace removes only the last typed digit`() {
+        val transport = FakeConnectionTransport()
+        val engine = GameEngine(transport, isHost = true, scope = engineScope)
+        composeRule.setContent {
+            GameScreen(engine, Side.HOST, Animal.FOX, Animal.PENGUIN, DifficultyTier.SPROUT, onMatchEnded = {})
+        }
+        composeRule.onNodeWithTag("keypad-digit-4").performClick()
+        composeRule.onNodeWithTag("keypad-digit-2").performClick()
+        composeRule.onNodeWithTag("answer-input").assertTextEquals("42")
+        composeRule.onNodeWithTag("keypad-backspace").performClick()
+        composeRule.onNodeWithTag("answer-input").assertTextEquals("4")
     }
 
     @Test

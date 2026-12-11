@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +42,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathtugofwar.app.domain.Animal
@@ -233,19 +236,10 @@ fun GameScreen(
                     modifier = Modifier.testTag("equation-text"),
                 )
             }
-            PlankPanel {
-                Text(
-                    text = typed,
-                    color = PlankText,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.testTag("answer-input"),
-                )
-            }
+            AnswerPanel(typed = typed, onBackspace = buffer::backspace, enabled = countdownSecondsLeft == 0)
             SubmitButton(onSubmit = ::submit, enabled = countdownSecondsLeft == 0)
             Keypad(
                 onDigit = buffer::digit,
-                onBackspace = buffer::backspace,
                 enabled = countdownSecondsLeft == 0,
             )
         }
@@ -468,9 +462,9 @@ private fun FlagMarker(modifier: Modifier = Modifier) {
     }
 }
 
-/** A 3x4 numeric keypad: digits 1-9, then backspace and 0. Disabled during the countdown. */
+/** A 3x4 numeric keypad: digits 1-9, then 0 alone filling the last row. Disabled during the countdown. */
 @Composable
-private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, enabled: Boolean) {
+private fun Keypad(onDigit: (Int) -> Unit, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -485,8 +479,38 @@ private fun Keypad(onDigit: (Int) -> Unit, onBackspace: () -> Unit, enabled: Boo
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            KeypadKey(label = "←", tag = "keypad-backspace", enabled = enabled, onClick = onBackspace)
             KeypadKey(label = "0", tag = "keypad-digit-0", enabled = enabled, onClick = { onDigit(0) })
+        }
+    }
+}
+
+/**
+ * The equation-answer readout, with a small inline Backspace docked at its trailing edge --
+ * moved out of [Keypad]'s grid so fixing a mistake doesn't require reaching down into the digit
+ * grid (see the keypad-accessibility design doc).
+ */
+@Composable
+private fun AnswerPanel(typed: String, onBackspace: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    PlankPanel {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = typed,
+                color = PlankText,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).testTag("answer-input"),
+            )
+            PlankButton(
+                onClick = onBackspace,
+                enabled = enabled,
+                contentPadding = PaddingValues(8.dp),
+                modifier = Modifier.size(44.dp).testTag("keypad-backspace"),
+            ) {
+                Text("←", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
