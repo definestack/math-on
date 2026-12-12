@@ -18,12 +18,12 @@ class AboutScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun `shows the app name, tagline and real version`() {
+    fun `shows the app name and real version, with no tagline`() {
         composeRule.setContent { AboutScreen() }
 
         composeRule.onNodeWithText("Math-On").assertIsDisplayed()
-        composeRule.onNodeWithText("Jungle Math Adventure").assertIsDisplayed()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
+        composeRule.onNodeWithText("Jungle Math Adventure").assertDoesNotExist()
     }
 
     @Test

@@ -28,6 +28,7 @@ import com.mathtugofwar.app.BuildConfig
 import com.mathtugofwar.app.R
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
+import com.mathtugofwar.app.ui.theme.PlankPanel
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.WoodenPlank
 
@@ -59,8 +60,9 @@ fun AboutScreen(onHome: () -> Unit = {}) {
                     .testTag("app-icon"),
             )
             Text("Math-On", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Jungle Math Adventure", style = MaterialTheme.typography.bodyMedium)
-            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+            PlankPanel {
+                Text("Version ${BuildConfig.VERSION_NAME}", color = PlankText)
+            }
 
             WoodenPlank(
                 modifier = Modifier.fillMaxWidth(),
