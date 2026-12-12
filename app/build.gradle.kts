@@ -1,3 +1,5 @@
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -8,17 +10,31 @@ plugins {
 }
 
 android {
-    namespace = "com.mathtugofwar.app"
-    compileSdk = 35
+    namespace = "in.definestack.mathon"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mathtugofwar.app"
+        applicationId = "in.definestack.mathon"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
-        versionName = "1.0.0.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+ signingConfigs {
+        create("release") {
+            storeFile = file(
+                providers.gradleProperty("MATH_ON_UPLOAD_STORE_FILE").get()
+            )
+            storePassword =
+                providers.gradleProperty("MATH_ON_UPLOAD_STORE_PASSWORD").get()
+            keyAlias =
+                providers.gradleProperty("MATH_ON_UPLOAD_KEY_ALIAS").get()
+            keyPassword =
+                providers.gradleProperty("MATH_ON_UPLOAD_KEY_PASSWORD").get()
+        }
     }
 
     buildTypes {
@@ -49,6 +65,27 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+// Robolectric's SDK 36 shadows require JDK 21 to run, even though the app itself compiles
+// and runs on JDK 17 (compileOptions above).
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(
+        project.extensions.getByType<JavaToolchainService>().launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+        }
+    )
+    jvmArgs(
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        "--add-opens=java.base/java.util=ALL-UNNAMED",
+        "--add-opens=java.base/java.io=ALL-UNNAMED",
+        "--add-opens=java.base/java.net=ALL-UNNAMED",
+        "--add-opens=java.base/java.security=ALL-UNNAMED",
+        "--add-opens=java.base/java.text=ALL-UNNAMED",
+        "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+        "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+        "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+    )
 }
 
 dependencies {

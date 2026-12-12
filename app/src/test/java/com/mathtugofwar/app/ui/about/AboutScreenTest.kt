@@ -5,7 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.mathtugofwar.app.BuildConfig
+import `in`.definestack.mathon.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

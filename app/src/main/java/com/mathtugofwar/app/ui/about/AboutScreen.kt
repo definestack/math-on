@@ -24,8 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.mathtugofwar.app.BuildConfig
-import com.mathtugofwar.app.R
+import `in`.definestack.mathon.BuildConfig
+import `in`.definestack.mathon.R
 import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PlankText
