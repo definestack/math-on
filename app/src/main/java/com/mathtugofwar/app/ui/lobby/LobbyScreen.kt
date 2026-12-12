@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,11 +38,13 @@ import com.mathtugofwar.app.net.IncomingConnectionGate
 import com.mathtugofwar.app.net.IncomingConnectionState
 import com.mathtugofwar.app.net.OutgoingConnectionGate
 import com.mathtugofwar.app.net.OutgoingConnectionState
+import com.mathtugofwar.app.ui.critter.BouncingWaitCritter
 import com.mathtugofwar.app.ui.theme.ChartGlyph
 import com.mathtugofwar.app.ui.theme.CodeGlyph
 import com.mathtugofwar.app.ui.theme.ComputerGlyph
 import com.mathtugofwar.app.ui.theme.ErrorTextOnWood
 import com.mathtugofwar.app.ui.theme.ForestDialog
+import com.mathtugofwar.app.ui.theme.HomeButton
 import com.mathtugofwar.app.ui.theme.JungleBackground
 import com.mathtugofwar.app.ui.theme.PeopleGlyph
 import com.mathtugofwar.app.ui.theme.PlankButton
@@ -170,95 +173,46 @@ fun LobbyScreen(
         }
     }
 
+    val canPickRole = isHost == null && !awaitingPermission
+
     Box(modifier = Modifier.fillMaxSize()) {
         JungleBackground(modifier = Modifier.fillMaxSize())
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        ) {
-            localDisplayName?.let { name ->
-                PlankPanel {
-                    Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            val canPickRole = isHost == null && !awaitingPermission
-            // Primary actions (start a match) grouped in one row, each as an icon-over-label
-            // button, mirroring the reference mockup's icon row -- the secondary actions (Stats,
-            // Settings) get their own, smaller row below instead of all five looking identical.
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PlankButton(
-                    onClick = onPlayComputer,
-                    enabled = canPickRole,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    LobbyActionContent(icon = { ComputerGlyph() }, label = "Play vs Computer")
-                }
-                PlankButton(
-                    onClick = {
-                        startWithPermissions { thisAttempt ->
-                            isHost = true
-                            gate = IncomingConnectionGate(transport, onStartFailed = {
-                                if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
-                            })
+        when (isHost) {
+            null -> LobbyMainBody(
+                localDisplayName = localDisplayName,
+                canPickRole = canPickRole,
+                errorMessage = errorMessage,
+                onPlayComputer = onPlayComputer,
+                onHostGame = {
+                    startWithPermissions { thisAttempt ->
+                        isHost = true
+                        gate = IncomingConnectionGate(transport, onStartFailed = {
+                            if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE)
+                        })
+                    }
+                },
+                onJoinGame = {
+                    startWithPermissions { thisAttempt ->
+                        isHost = false
+                        transport.startDiscovery(
+                            onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
+                        ) { endpointId, endpointName ->
+                            if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
                         }
-                    },
-                    enabled = canPickRole,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    LobbyActionContent(icon = { PeopleGlyph() }, label = "Host Game")
-                }
-                PlankButton(
-                    onClick = {
-                        startWithPermissions { thisAttempt ->
-                            isHost = false
-                            transport.startDiscovery(
-                                onStartFailed = { if (attempt == thisAttempt) endAttempt(START_FAILED_MESSAGE) },
-                            ) { endpointId, endpointName ->
-                                if (attempt == thisAttempt) discoveredEndpoints.add(endpointId to endpointName)
-                            }
-                        }
-                    },
-                    enabled = canPickRole,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    LobbyActionContent(icon = { CodeGlyph() }, label = "Join Game")
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    }
+                },
+                onViewStats = onViewStats,
+                onOpenSettings = onOpenSettings,
+            )
+            true -> HostingBody(hostDisplayName = localDisplayName, onHome = { endAttempt(message = null) })
+            false -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             ) {
-                PlankButton(onClick = onViewStats, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    LobbyActionContent(icon = { ChartGlyph() }, label = "Stats")
-                }
-                PlankButton(onClick = onOpenSettings, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    LobbyActionContent(icon = { SlidersGlyph() }, label = "Settings")
-                }
-            }
-
-            if (isHost != null) {
-                PlankButton(
-                    onClick = { endAttempt(message = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Back")
-                }
-            }
-
-            errorMessage?.let { message ->
-                PlankPanel {
-                    Text(text = message, color = ErrorTextOnWood)
-                }
-            }
-
-            if (isHost == false) {
                 discoveredEndpoints.forEach { (endpointId, endpointName) ->
                     PlankButton(
                         onClick = { outgoingGate.request(endpointId, endpointName) },
@@ -266,6 +220,12 @@ fun LobbyScreen(
                     ) {
                         Text(endpointName)
                     }
+                }
+                PlankButton(
+                    onClick = { endAttempt(message = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Back")
                 }
             }
         }
@@ -291,6 +251,109 @@ fun LobbyScreen(
             text = { AuthenticationCodeDialogText(outgoingPending.endpointName, outgoingPending.authenticationDigits) },
             confirmButton = { PlankButton(onClick = { outgoingGate.confirm() }) { Text("Connect") } },
             dismissButton = { PlankButton(onClick = { outgoingGate.reject() }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The main Lobby body, shown while no role has been picked yet ([LobbyScreen]'s `isHost == null`). */
+@Composable
+private fun LobbyMainBody(
+    localDisplayName: String?,
+    canPickRole: Boolean,
+    errorMessage: String?,
+    onPlayComputer: () -> Unit,
+    onHostGame: () -> Unit,
+    onJoinGame: () -> Unit,
+    onViewStats: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        localDisplayName?.let { name ->
+            PlankPanel {
+                Text(text = "You are: $name", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        // Primary actions (start a match) grouped in one row, each as an icon-over-label
+        // button, mirroring the reference mockup's icon row -- the secondary actions (Stats,
+        // Settings) get their own, smaller row below instead of all five looking identical.
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PlankButton(
+                onClick = onPlayComputer,
+                enabled = canPickRole,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
+                LobbyActionContent(icon = { ComputerGlyph() }, label = "Play vs Computer")
+            }
+            PlankButton(
+                onClick = onHostGame,
+                enabled = canPickRole,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
+                LobbyActionContent(icon = { PeopleGlyph() }, label = "Host Game")
+            }
+            PlankButton(
+                onClick = onJoinGame,
+                enabled = canPickRole,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
+                LobbyActionContent(icon = { CodeGlyph() }, label = "Join Game")
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PlankButton(onClick = onViewStats, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                LobbyActionContent(icon = { ChartGlyph() }, label = "Stats")
+            }
+            PlankButton(onClick = onOpenSettings, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                LobbyActionContent(icon = { SlidersGlyph() }, label = "Settings")
+            }
+        }
+
+        errorMessage?.let { message ->
+            PlankPanel {
+                Text(text = message, color = ErrorTextOnWood)
+            }
+        }
+    }
+}
+
+/**
+ * Shown while hosting ([LobbyScreen]'s `isHost == true`): a "Waiting for opponent..." screen that
+ * also tells the host what name to tell their friend to look for.
+ */
+@Composable
+private fun HostingBody(hostDisplayName: String?, onHome: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BouncingWaitCritter()
+            Text("Waiting for opponent…", style = MaterialTheme.typography.headlineSmall)
+            hostDisplayName?.let { name ->
+                PlankPanel { Text("Host: $name") }
+                PlankPanel { Text("Tell your friend to look for this name") }
+            }
+        }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).testTag("home-button"),
         )
     }
 }
