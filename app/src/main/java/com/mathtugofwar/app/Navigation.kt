@@ -34,6 +34,7 @@ import com.mathtugofwar.app.stats.InMemoryStatsStore
 import com.mathtugofwar.app.stats.MatchOutcome
 import com.mathtugofwar.app.stats.OpponentKind
 import com.mathtugofwar.app.stats.StatsStore
+import com.mathtugofwar.app.ui.about.AboutScreen
 import com.mathtugofwar.app.ui.difficulty.DifficultyNoticeScreen
 import com.mathtugofwar.app.ui.difficulty.DifficultyPickScreen
 import com.mathtugofwar.app.ui.game.COUNTDOWN_STEP_MS
@@ -72,6 +73,7 @@ private sealed interface Screen {
     data object Stats : Screen
     data object Settings : Screen
     data object Help : Screen
+    data object About : Screen
 }
 
 /**
@@ -452,10 +454,12 @@ fun MathTugOfWarApp(
                     screen = Screen.Lobby
                 },
                 onHelp = { screen = Screen.Help },
+                onAbout = { screen = Screen.About },
                 onHome = { screen = Screen.Lobby },
             )
 
             Screen.Help -> HelpScreen(onHome = ::backToLobby)
+            Screen.About -> AboutScreen(onHome = ::backToLobby)
         }
     }
 

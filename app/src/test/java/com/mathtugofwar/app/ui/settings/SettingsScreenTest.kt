@@ -50,6 +50,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the About button calls onAbout`() {
+        var aboutCount = 0
+        composeRule.setContent {
+            SettingsScreen(currentUsername = "Fox 42", onSave = {}, onAbout = { aboutCount++ })
+        }
+        composeRule.onNodeWithText("About").performClick()
+        assertEquals(1, aboutCount)
+    }
+
+    @Test
     fun `the Home button calls onHome`() {
         var homeCount = 0
         composeRule.setContent {
