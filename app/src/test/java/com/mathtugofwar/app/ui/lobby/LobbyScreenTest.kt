@@ -369,18 +369,31 @@ class LobbyScreenTest {
         composeRule.onNodeWithText("Waiting for opponent…").assertExists()
     }
 
+    // A stale callback from an abandoned attempt can still fire in production: the real
+    // NearbyConnectionsTransport's Task failure listener keeps its captured onFailed closure
+    // regardless of a later disconnect()/startDiscovery() call (see its onStartFailureDisconnect).
+    // So this captures the Host attempt's callback *before* backing out via Home, then fires it
+    // after a newer (Join) attempt is already under way, to prove the `attempt` guard -- not just
+    // disconnect() clearing the fake's own callback field -- is what protects the newer attempt.
     @Test
-    fun `a start failure from an abandoned hosting attempt is ignored after Home`() {
+    fun `a stale start failure from an abandoned hosting attempt does not disrupt a later attempt`() {
         val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
         composeRule.setContent { LobbyScreen(transport = transport) {} }
+
         composeRule.onNodeWithText("Host Game").performClick()
+        val staleOnStartFailed = transport.currentOnStartFailedForTest
         composeRule.onNodeWithTag("home-button").performClick()
 
-        transport.simulateStartFailureForTest()
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        staleOnStartFailed?.invoke("MISSING_PERMISSION")
         composeRule.waitForIdle()
 
         composeRule.onNode(hasText("Couldn't start", substring = true)).assertDoesNotExist()
-        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Choose a host").assertExists()
     }
 
     @Test

@@ -64,10 +64,11 @@ private const val START_FAILED_MESSAGE =
  * The pre-game screen: one device hosts, the other discovers and joins over [transport].
  *
  * The role buttons are mutually exclusive: tapping either "Host Game" or "Join Game" locks in
- * [isHost] and disables both buttons, so the recorded role can never be flipped by a stray tap and
- * a role is only ever registered with [transport] once per attempt. An attempt ends, re-enabling
- * both buttons, when:
- * - the player taps "Back" (e.g. both kids tapped Host),
+ * [isHost] and swaps this screen's whole body away from [LobbyMainBody] -- to [HostingBody] when
+ * hosting, [ChooseHostBody] when joining -- so the recorded role can never be flipped by a stray
+ * tap and a role is only ever registered with [transport] once per attempt. An attempt ends,
+ * returning to [LobbyMainBody], when:
+ * - the player taps the Home button on [HostingBody]/[ChooseHostBody] (e.g. both kids tapped Host),
  * - [requestPermissions] reports the Nearby permissions were denied, or
  * - the transport reports that advertising/discovery failed to start.
  * Each of those calls [ConnectionTransport.disconnect], which also clears the transport's role,
@@ -75,8 +76,9 @@ private const val START_FAILED_MESSAGE =
  * screen rather than only in logcat.
  *
  * [localDisplayName], when given, is the name this phone advertises under (see
- * [com.mathtugofwar.app.domain.friendlyDeviceName]), shown as "You are: ..." so the player can tell
- * their friend which name to look for.
+ * [com.mathtugofwar.app.domain.friendlyDeviceName]): shown as "You are: ..." on [LobbyMainBody] so
+ * the player can tell their friend which name to look for, and again as "Host: ..." on
+ * [HostingBody] once they've started hosting under it.
  *
  * [requestPermissions] runs before any role is registered with the transport, and must call its
  * callback with whether every Nearby runtime permission is granted. The default grants at once
@@ -103,8 +105,9 @@ private const val START_FAILED_MESSAGE =
  * [requestPermissions] at all -- solo mode needs no pairing, so there is nothing to start here.
  *
  * [onViewStats] opens the Stats screen, and [onOpenSettings] opens the Settings screen (to set the
- * player's own username). Like [onViewStats], [onOpenSettings] is always enabled, even
- * mid-attempt -- the player can change their name without backing out of a pairing attempt.
+ * player's own username). Both, like [onPlayComputer], are reachable only from [LobbyMainBody] --
+ * once a role is picked, [HostingBody]/[ChooseHostBody] offer only the Home button, so the player
+ * must back out of the attempt before reaching Stats or Settings.
  */
 @Composable
 fun LobbyScreen(
