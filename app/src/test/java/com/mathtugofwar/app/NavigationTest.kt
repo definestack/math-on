@@ -745,6 +745,18 @@ class NavigationTest {
     }
 
     @Test
+    fun `the Settings screen's About button reaches About, and its Home button returns to the Lobby`() {
+        composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
+
+        composeRule.onNodeWithText("Settings").performScrollTo().performClick()
+        composeRule.onNodeWithText("About").performScrollTo().performClick()
+        composeRule.onNodeWithText("Define Stack").assertExists()
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertExists()
+    }
+
+    @Test
     fun `the Settings screen's How to Play button reaches Help, and its Home button returns to the Lobby`() {
         composeRule.setContent { MathTugOfWarApp(transport = FakeConnectionTransport()) }
 
