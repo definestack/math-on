@@ -169,4 +169,16 @@ class FakeConnectionTransport : ConnectionTransport {
     fun simulateDisconnectForTest() {
         status.value = ConnectionStatus.DISCONNECTED
     }
+
+    /**
+     * Test-only: the start-failure callback most recently registered via [startHosting]/
+     * [startDiscovery]. Reading this *before* [disconnect] and keeping the reference lets a test
+     * capture a now-abandoned attempt's callback and fire it later, as a genuinely stale failure
+     * would -- mirroring [com.mathtugofwar.app.net.NearbyConnectionsTransport], whose underlying
+     * `Task`'s failure listener keeps its captured `onFailed` closure regardless of a later
+     * `disconnect()`/`startHosting()`/`startDiscovery()` call (unlike this fake's own [onStartFailed]
+     * field, which [disconnect] does clear).
+     */
+    val currentOnStartFailedForTest: ((reason: String) -> Unit)?
+        get() = onStartFailed
 }

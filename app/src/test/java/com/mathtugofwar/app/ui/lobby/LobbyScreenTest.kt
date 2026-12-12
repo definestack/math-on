@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -48,7 +49,7 @@ class LobbyScreenTest {
         val transport = FakeConnectionTransport()
         composeRule.setContent { LobbyScreen(transport = transport) {} }
         composeRule.onNodeWithText("Host Game").performClick()
-        composeRule.onNodeWithText("Host Game").assertIsNotEnabled()
+        composeRule.onNodeWithText("Host Game").assertDoesNotExist()
 
         transport.simulateStartFailureForTest()
         composeRule.waitForIdle()
@@ -129,13 +130,13 @@ class LobbyScreenTest {
     }
 
     @Test
-    fun `Back backs out of a chosen role so the other one can be picked`() {
+    fun `Home backs out of hosting so the other role can be picked`() {
         val transport = FakeConnectionTransport()
         composeRule.setContent { LobbyScreen(transport = transport) {} }
-        composeRule.onNodeWithText("Back").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-button").assertDoesNotExist()
         composeRule.onNodeWithText("Host Game").performClick()
 
-        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
 
         composeRule.onNodeWithText("Host Game").assertIsEnabled()
         composeRule.onNodeWithText("Join Game").assertIsEnabled()
@@ -288,12 +289,21 @@ class LobbyScreenTest {
     // then tap Play vs Computer -- leaving the real transport advertising/discovering with
     // nothing listening, and still visible to nearby phones.
     @Test
-    fun `Play vs Computer is disabled while a Host or Join attempt is in progress`() {
+    fun `Play vs Computer is not reachable while hosting`() {
         val transport = FakeConnectionTransport()
         composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onPlayComputer = {}) }
         composeRule.onNodeWithText("Host Game").performClick()
 
-        composeRule.onNodeWithText("Play vs Computer").assertIsNotEnabled()
+        composeRule.onNodeWithText("Play vs Computer").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Play vs Computer is not reachable while choosing a host`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onPlayComputer = {}) }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Play vs Computer").assertDoesNotExist()
     }
 
     @Test
@@ -307,11 +317,137 @@ class LobbyScreenTest {
     }
 
     @Test
-    fun `Settings stays enabled while a Host or Join attempt is in progress`() {
+    fun `Settings is not reachable while hosting`() {
         val transport = FakeConnectionTransport()
         composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onOpenSettings = {}) }
         composeRule.onNodeWithText("Host Game").performClick()
 
-        composeRule.onNodeWithText("Settings").assertIsEnabled()
+        composeRule.onNodeWithText("Settings").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Settings is not reachable while choosing a host`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onOpenSettings = {}) }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Settings").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Stats is not reachable while hosting`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onViewStats = {}) }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Stats").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Stats is not reachable while choosing a host`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport, onConnected = {}, onViewStats = {}) }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Stats").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the hosting screen shows a waiting heading and this phone's name`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport(), localDisplayName = "Fox 42") {} }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Waiting for opponent…").assertExists()
+        composeRule.onNodeWithText("Host: Fox 42").assertExists()
+    }
+
+    @Test
+    fun `the hosting screen renders without a name when none is given`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
+        composeRule.onNodeWithText("Host Game").performClick()
+
+        composeRule.onNodeWithText("Waiting for opponent…").assertExists()
+    }
+
+    // A stale callback from an abandoned attempt can still fire in production: the real
+    // NearbyConnectionsTransport's Task failure listener keeps its captured onFailed closure
+    // regardless of a later disconnect()/startDiscovery() call (see its onStartFailureDisconnect).
+    // So this captures the Host attempt's callback *before* backing out via Home, then fires it
+    // after a newer (Join) attempt is already under way, to prove the `attempt` guard -- not just
+    // disconnect() clearing the fake's own callback field -- is what protects the newer attempt.
+    @Test
+    fun `a stale start failure from an abandoned hosting attempt does not disrupt a later attempt`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+
+        composeRule.onNodeWithText("Host Game").performClick()
+        val staleOnStartFailed = transport.currentOnStartFailedForTest
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        staleOnStartFailed?.invoke("MISSING_PERMISSION")
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasText("Couldn't start", substring = true)).assertDoesNotExist()
+        composeRule.onNodeWithText("Choose a host").assertExists()
+    }
+
+    @Test
+    fun `after backing out of hosting via Home, Join really joins`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        var connectedAsHost: Boolean? = null
+        composeRule.setContent { LobbyScreen(transport = transport) { connectedAsHost = it } }
+        composeRule.onNodeWithText("Host Game").performClick()
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+        composeRule.onNodeWithText("Join Game").performClick()
+        composeRule.onNode(hasText("device-", substring = true)).performScrollTo().performClick()
+        composeRule.onNodeWithText("Connect").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, connectedAsHost)
+    }
+
+    @Test
+    fun `the choose-host screen shows a searching state before any host is found`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Looking for hosts…").assertExists()
+        composeRule.onNodeWithText("Choose a host").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the choose-host screen lists a discovered host once found`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Choose a host").assertExists()
+        composeRule.onNodeWithText("Looking for hosts…").assertDoesNotExist()
+        composeRule.onNode(hasText("device-", substring = true)).assertExists()
+    }
+
+    @Test
+    fun `Home backs out of choosing a host so the other role can be picked`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
     }
 }
