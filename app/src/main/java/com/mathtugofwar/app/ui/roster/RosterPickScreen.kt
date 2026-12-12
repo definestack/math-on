@@ -58,7 +58,7 @@ private val UNASSIGNED_TEAM_COLOR = Color.Gray
 private val CRITTER_BACKDROP = Color(0xFFD9D2C4)
 
 /**
- * Lets a player pick their critter from all seven [Animal]s.
+ * Lets a player pick their critter from all eight [Animal]s.
  *
  * Tapping a card picks it immediately and calls [onPicked] -- there is no separate Confirm step,
  * since a card tap already is the confirming action and a second tap on top of it was just an
@@ -88,7 +88,7 @@ fun RosterPickScreen(onPicked: (Animal) -> Unit, onBack: () -> Unit = {}) {
                 Animal.entries.chunked(GRID_COLUMNS).forEach { rowAnimals ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     ) {
                         rowAnimals.forEach { animal ->
                             val isSelected = animal == selected

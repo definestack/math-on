@@ -15,7 +15,7 @@ class CritterShowcaseScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun `shows all seven critters with their species name`() {
+    fun `shows all critters with their species name`() {
         composeRule.setContent { CritterShowcaseScreen() }
         Animal.entries.forEach { animal ->
             composeRule.onNodeWithTag("showcase-$animal").assertExists()

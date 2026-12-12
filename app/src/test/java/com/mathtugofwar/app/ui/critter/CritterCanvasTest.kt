@@ -112,4 +112,15 @@ class CritterCanvasTest {
         }
         composeRule.onRoot().assertExists()
     }
+
+    @Test
+    fun `drawHedgehog renders without throwing, normal and star eyes`() {
+        composeRule.setContent {
+            Column {
+                Canvas(Modifier.size(60.dp)) { drawHedgehog(Color.Red, EyeStyle.NORMAL) }
+                Canvas(Modifier.size(60.dp)) { drawHedgehog(Color.Red, EyeStyle.STAR) }
+            }
+        }
+        composeRule.onRoot().assertExists()
+    }
 }
