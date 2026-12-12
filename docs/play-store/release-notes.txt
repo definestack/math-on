@@ -1,0 +1,8 @@
+Version 1.0.0.0
+
+Welcome to Math-On! This first release includes:
+- Four difficulty levels from Sprout (ages 5-6) to Forest (ages 11+)
+- Eight selectable animal teammates, including the new Hedgehog
+- Play vs Computer with Beginner, Intermediate, and Hard strengths
+- Local two-player play via Host Game / Join Game — no internet or account needed
+- A Stats screen to track Wins, Losses, Aborted matches, and Total Games
