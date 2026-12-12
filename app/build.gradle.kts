@@ -34,6 +34,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Compose UI tests run on the JVM via Robolectric rather than an emulator/device.
