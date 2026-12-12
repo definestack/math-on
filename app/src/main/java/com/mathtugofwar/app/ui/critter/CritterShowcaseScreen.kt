@@ -21,7 +21,7 @@ private val SHOWCASE_CRITTER_SIZE = 100.dp
 private val SHOWCASE_CRITTER_COLOR = Color.Gray
 
 /**
- * All seven [Animal]s at the same scale, in the same tug-of-war pulling pose, facing right,
+ * All eight [Animal]s at the same scale, in the same tug-of-war pulling pose, facing right,
  * against a plain white background -- docs/instruction.txt section 10's "Mandatory Visual
  * Validation" showcase. Not reachable from app navigation; this is a validation tool for
  * [CritterShowcasePreview] (open in Android Studio's design preview) or an ad hoc call from

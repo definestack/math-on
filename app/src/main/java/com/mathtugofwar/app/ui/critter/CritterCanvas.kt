@@ -102,6 +102,7 @@ fun Critter(
                 Animal.CHIPMUNK -> drawChipmunk(teamColor, eyeStyle)
                 Animal.KOALA -> drawKoala(teamColor, eyeStyle)
                 Animal.PENGUIN -> drawPenguin(teamColor, eyeStyle)
+                Animal.HEDGEHOG -> drawHedgehog(teamColor, eyeStyle)
             }
         }
     }
