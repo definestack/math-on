@@ -27,6 +27,13 @@ class AboutScreenTest {
     }
 
     @Test
+    fun `shows the app icon`() {
+        composeRule.setContent { AboutScreen() }
+
+        composeRule.onNodeWithTag("app-icon").assertIsDisplayed()
+    }
+
+    @Test
     fun `shows the Define Stack credit`() {
         composeRule.setContent { AboutScreen() }
 
