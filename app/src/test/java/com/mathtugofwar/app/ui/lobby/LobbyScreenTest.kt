@@ -401,4 +401,40 @@ class LobbyScreenTest {
 
         assertEquals(false, connectedAsHost)
     }
+
+    @Test
+    fun `the choose-host screen shows a searching state before any host is found`() {
+        composeRule.setContent { LobbyScreen(transport = FakeConnectionTransport()) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Looking for hosts…").assertExists()
+        composeRule.onNodeWithText("Choose a host").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the choose-host screen lists a discovered host once found`() {
+        val transport = FakeConnectionTransport()
+        val hostingPeer = FakeConnectionTransport()
+        transport.linkTo(hostingPeer)
+        hostingPeer.startHosting { endpointId, _, _ -> hostingPeer.acceptConnection(endpointId) }
+
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithText("Choose a host").assertExists()
+        composeRule.onNodeWithText("Looking for hosts…").assertDoesNotExist()
+        composeRule.onNode(hasText("device-", substring = true)).assertExists()
+    }
+
+    @Test
+    fun `Home backs out of choosing a host so the other role can be picked`() {
+        val transport = FakeConnectionTransport()
+        composeRule.setContent { LobbyScreen(transport = transport) {} }
+        composeRule.onNodeWithText("Join Game").performClick()
+
+        composeRule.onNodeWithTag("home-button").performClick()
+
+        composeRule.onNodeWithText("Host Game").assertIsEnabled()
+        composeRule.onNodeWithText("Join Game").assertIsEnabled()
+    }
 }

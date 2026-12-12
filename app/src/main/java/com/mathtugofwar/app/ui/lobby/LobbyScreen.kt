@@ -205,29 +205,11 @@ fun LobbyScreen(
                 onOpenSettings = onOpenSettings,
             )
             true -> HostingBody(hostDisplayName = localDisplayName, onHome = { endAttempt(message = null) })
-            false -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            ) {
-                discoveredEndpoints.forEach { (endpointId, endpointName) ->
-                    PlankButton(
-                        onClick = { outgoingGate.request(endpointId, endpointName) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(endpointName)
-                    }
-                }
-                PlankButton(
-                    onClick = { endAttempt(message = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Back")
-                }
-            }
+            false -> ChooseHostBody(
+                discoveredEndpoints = discoveredEndpoints,
+                onEndpointSelected = { endpointId, endpointName -> outgoingGate.request(endpointId, endpointName) },
+                onHome = { endAttempt(message = null) },
+            )
         }
     }
 
@@ -349,6 +331,46 @@ private fun HostingBody(hostDisplayName: String?, onHome: () -> Unit) {
             hostDisplayName?.let { name ->
                 PlankPanel { Text("Host: $name") }
                 PlankPanel { Text("Tell your friend to look for this name") }
+            }
+        }
+        HomeButton(
+            onClick = onHome,
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).testTag("home-button"),
+        )
+    }
+}
+
+/**
+ * Shown while choosing a host ([LobbyScreen]'s `isHost == false`): a searching state before any
+ * host is found, then the discovered-host list once one is.
+ */
+@Composable
+private fun ChooseHostBody(
+    discoveredEndpoints: List<Pair<String, String>>,
+    onEndpointSelected: (endpointId: String, endpointName: String) -> Unit,
+    onHome: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (discoveredEndpoints.isEmpty()) {
+                BouncingWaitCritter()
+                Text("Looking for hosts…", style = MaterialTheme.typography.headlineSmall)
+                PlankPanel { Text("Make sure your friend tapped \"Host Game\"") }
+            } else {
+                Text("Choose a host", style = MaterialTheme.typography.headlineSmall)
+                discoveredEndpoints.forEach { (endpointId, endpointName) ->
+                    PlankButton(onClick = { onEndpointSelected(endpointId, endpointName) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(endpointName)
+                    }
+                }
             }
         }
         HomeButton(
