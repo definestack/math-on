@@ -7,7 +7,12 @@ enum class MatchOutcome { WIN, LOSS, ABORTED }
 enum class OpponentKind { HUMAN, COMPUTER }
 
 /** Running Win/Loss/Aborted counts against one [OpponentKind]. */
-data class OpponentRecord(val wins: Int = 0, val losses: Int = 0, val aborted: Int = 0)
+data class OpponentRecord(
+    val wins: Int = 0,
+    val losses: Int = 0,
+    val aborted: Int = 0,
+    val recentOutcomes: List<MatchOutcome> = emptyList(),
+)
 
 /**
  * All locally tracked match stats, split by opponent kind: every physical human opponent is
@@ -26,9 +31,9 @@ fun OpponentRecord.percentOf(count: Int): Int = if (total == 0) 0 else Math.roun
 
 /** [this] with one more [outcome] tallied. */
 fun OpponentRecord.withOutcome(outcome: MatchOutcome): OpponentRecord = when (outcome) {
-    MatchOutcome.WIN -> copy(wins = wins + 1)
-    MatchOutcome.LOSS -> copy(losses = losses + 1)
-    MatchOutcome.ABORTED -> copy(aborted = aborted + 1)
+    MatchOutcome.WIN -> copy(wins = wins + 1, recentOutcomes = (recentOutcomes + outcome).takeLast(5))
+    MatchOutcome.LOSS -> copy(losses = losses + 1, recentOutcomes = (recentOutcomes + outcome).takeLast(5))
+    MatchOutcome.ABORTED -> copy(aborted = aborted + 1, recentOutcomes = (recentOutcomes + outcome).takeLast(5))
 }
 
 /** [this] with [opponent]'s record read out, for updating just that side. */

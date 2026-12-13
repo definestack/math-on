@@ -13,8 +13,8 @@ class InMemoryStatsStoreTest {
         store.recordOutcome(OpponentKind.COMPUTER, MatchOutcome.ABORTED)
 
         val stats = store.stats.value
-        assertEquals(OpponentRecord(wins = 1, losses = 1, aborted = 0), stats.vsHuman)
-        assertEquals(OpponentRecord(wins = 0, losses = 0, aborted = 1), stats.vsComputer)
+        assertEquals(OpponentRecord(wins = 1, losses = 1, aborted = 0, recentOutcomes = listOf(MatchOutcome.WIN, MatchOutcome.LOSS)), stats.vsHuman)
+        assertEquals(OpponentRecord(wins = 0, losses = 0, aborted = 1, recentOutcomes = listOf(MatchOutcome.ABORTED)), stats.vsComputer)
     }
 
     @Test
