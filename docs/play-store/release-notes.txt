@@ -1,4 +1,4 @@
-Version 1.0.0.0
+Version 1.0.0
 
 Welcome to Math-On! This first release includes:
 - Four difficulty levels from Sprout (ages 5-6) to Forest (ages 11+)
