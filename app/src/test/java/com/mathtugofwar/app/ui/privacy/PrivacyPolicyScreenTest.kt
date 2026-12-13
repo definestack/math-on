@@ -29,6 +29,14 @@ class PrivacyPolicyScreenTest {
     }
 
     @Test
+    fun `shows the last-updated date and who develops the App`() {
+        composeRule.setContent { PrivacyPolicyScreen() }
+
+        composeRule.onNodeWithText("Last updated: December 12, 2026", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Define Stack", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `the data section explains nothing is sent off the device`() {
         composeRule.setContent { PrivacyPolicyScreen() }
 

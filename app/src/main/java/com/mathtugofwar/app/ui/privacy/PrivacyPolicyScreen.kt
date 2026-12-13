@@ -42,6 +42,7 @@ fun PrivacyPolicyScreen(onHome: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Privacy Policy", style = MaterialTheme.typography.headlineSmall)
+            Text("Last updated: December 12, 2026", style = MaterialTheme.typography.bodySmall)
 
             WoodenPlank(
                 modifier = Modifier.fillMaxWidth().testTag("privacy-summary-card"),
@@ -54,6 +55,10 @@ fun PrivacyPolicyScreen(onHome: () -> Unit = {}) {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("Your Privacy", color = PlankText, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Math-On (the App) is developed by Define Stack (\"we\", \"us\").",
+                        color = PlankText,
+                    )
                     Text(
                         "Math-On does not collect, store, transmit, or share any personal data. " +
                             "There are no user accounts, no analytics, no advertising, and no in-app purchases.",
