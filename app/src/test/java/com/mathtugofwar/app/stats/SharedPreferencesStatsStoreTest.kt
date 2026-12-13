@@ -59,6 +59,24 @@ class SharedPreferencesStatsStoreTest {
     }
 
     @Test
+    fun `HUMAN and COMPUTER recent outcomes persist independently and are not swapped`() {
+        val store = SharedPreferencesStatsStore(context)
+        store.recordOutcome(OpponentKind.HUMAN, MatchOutcome.WIN)
+        store.recordOutcome(OpponentKind.HUMAN, MatchOutcome.LOSS)
+        store.recordOutcome(OpponentKind.COMPUTER, MatchOutcome.ABORTED)
+        store.recordOutcome(OpponentKind.COMPUTER, MatchOutcome.ABORTED)
+        store.recordOutcome(OpponentKind.COMPUTER, MatchOutcome.WIN)
+
+        val reloaded = SharedPreferencesStatsStore(context)
+
+        assertEquals(listOf(MatchOutcome.WIN, MatchOutcome.LOSS), reloaded.stats.value.vsHuman.recentOutcomes)
+        assertEquals(
+            listOf(MatchOutcome.ABORTED, MatchOutcome.ABORTED, MatchOutcome.WIN),
+            reloaded.stats.value.vsComputer.recentOutcomes,
+        )
+    }
+
+    @Test
     fun `data saved before recentOutcomes existed migrates to an empty list without losing existing counts`() {
         context.getSharedPreferences("match_stats", Context.MODE_PRIVATE).edit()
             .putInt("human_wins", 5)
