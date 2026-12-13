@@ -32,7 +32,7 @@ import com.mathtugofwar.app.ui.theme.WoodText
 import com.mathtugofwar.app.ui.theme.woodenPlank
 
 /**
- * Shows locally tracked match stats as two always-visible scorecards, one per [OpponentKind]
+ * Shows locally tracked match stats as two always-visible scorecards, one per opponent kind
  * ("vs Friends"/"vs Computer") -- no tab to tap, both are shown stacked at once. Each scorecard
  * shows a proportional win/loss/aborted [OutcomeBar] and a last-5-games [StreakPipRow]. Reachable
  * from the Lobby.
