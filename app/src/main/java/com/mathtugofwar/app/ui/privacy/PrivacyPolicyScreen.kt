@@ -42,7 +42,7 @@ fun PrivacyPolicyScreen(onHome: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Privacy Policy", style = MaterialTheme.typography.headlineSmall)
-            Text("Last updated: December 12, 2026", style = MaterialTheme.typography.bodySmall)
+            Text("Last updated: December 13, 2026", style = MaterialTheme.typography.bodySmall)
 
             WoodenPlank(
                 modifier = Modifier.fillMaxWidth().testTag("privacy-summary-card"),
@@ -84,9 +84,14 @@ fun PrivacyPolicyScreen(onHome: () -> Unit = {}) {
                         color = PlankText,
                     )
                     Text(
-                        "Your display name (e.g. \"Penguin 71\") and game stats (wins, losses, " +
-                            "aborted matches, total games) stay only on your own device, and are " +
-                            "deleted if you uninstall the App or clear its data.",
+                        "Your display name (e.g. \"Penguin 71\") is shown to the nearby device you " +
+                            "choose to play with, so they can see who they're connecting to. It is " +
+                            "never sent to us or over the internet.",
+                        color = PlankText,
+                    )
+                    Text(
+                        "Your game stats (wins, losses, aborted matches, total games) stay only on " +
+                            "your own device, and are deleted if you uninstall the App or clear its data.",
                         color = PlankText,
                     )
                 }

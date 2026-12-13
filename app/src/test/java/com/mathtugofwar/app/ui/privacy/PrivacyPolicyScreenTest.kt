@@ -32,18 +32,29 @@ class PrivacyPolicyScreenTest {
     fun `shows the last-updated date and who develops the App`() {
         composeRule.setContent { PrivacyPolicyScreen() }
 
-        composeRule.onNodeWithText("Last updated: December 12, 2026", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Last updated: December 13, 2026", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Define Stack", substring = true).assertIsDisplayed()
     }
 
     @Test
-    fun `the data section explains nothing is sent off the device`() {
+    fun `the data section explains game stats stay on the device`() {
         composeRule.setContent { PrivacyPolicyScreen() }
 
         composeRule.onNodeWithTag("privacy-data-card").performScrollTo()
         composeRule.onNodeWithText("What We Collect").assertIsDisplayed()
         composeRule.onNodeWithText(
             "stay only on your own device",
+            substring = true,
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the data section explains the display name is shown only to who you connect with`() {
+        composeRule.setContent { PrivacyPolicyScreen() }
+
+        composeRule.onNodeWithTag("privacy-data-card").performScrollTo()
+        composeRule.onNodeWithText(
+            "shown to the nearby device you choose to play with",
             substring = true,
         ).assertIsDisplayed()
     }
