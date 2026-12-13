@@ -42,6 +42,7 @@ fun SettingsScreen(
     onSave: (String) -> Unit,
     onHelp: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onPrivacyPolicy: () -> Unit = {},
     onHome: () -> Unit = {},
 ) {
     var text by remember { mutableStateOf(currentUsername) }
@@ -85,6 +86,12 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("About")
+            }
+            PlankButton(
+                onClick = onPrivacyPolicy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Privacy Policy")
             }
         }
         HomeButton(
