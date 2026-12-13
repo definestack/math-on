@@ -1,6 +1,6 @@
 # Privacy Policy for Math-On
 
-**Last updated: December 12, 2026**
+**Last updated: December 13, 2026**
 
 Math-On ("the App") is developed by Define Stack ("we", "us"). This policy explains how the App handles information.
 
@@ -12,7 +12,7 @@ Math-On does not collect, store, transmit, or share any personal data. There are
 
 We collect none. The App does not require you to sign in, and it does not send any information about you or your device to us or to any third party.
 
-Your display name (e.g. "Penguin 71") and gameplay statistics (wins, losses, aborted matches, total games) are generated and stored only on your own device. They are never transmitted anywhere and are deleted if you uninstall the App or clear its data.
+Your display name (e.g. "Penguin 71") is shown to the nearby device you choose to play with, so they can see who they're connecting to. It is never sent to us or over the internet. Your gameplay statistics (wins, losses, aborted matches, total games) are generated and stored only on your own device. Both are deleted if you uninstall the App or clear its data.
 
 ## Local Multiplayer (Host Game / Join Game)
 

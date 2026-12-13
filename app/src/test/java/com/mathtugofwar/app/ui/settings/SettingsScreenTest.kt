@@ -60,6 +60,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the Privacy Policy button calls onPrivacyPolicy`() {
+        var privacyPolicyCount = 0
+        composeRule.setContent {
+            SettingsScreen(currentUsername = "Fox 42", onSave = {}, onPrivacyPolicy = { privacyPolicyCount++ })
+        }
+        composeRule.onNodeWithText("Privacy Policy").performClick()
+        assertEquals(1, privacyPolicyCount)
+    }
+
+    @Test
     fun `the Home button calls onHome`() {
         var homeCount = 0
         composeRule.setContent {
