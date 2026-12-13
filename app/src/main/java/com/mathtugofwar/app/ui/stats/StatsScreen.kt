@@ -99,7 +99,8 @@ private fun ScoreCard(
         ) {
             glyph()
             Text(label, color = PlankText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${record.total} games", color = PlankText)
+            val gamesLabel = if (record.total == 1) "1 game" else "${record.total} games"
+            Text(gamesLabel, color = PlankText)
         }
         OutcomeBar(record)
         Text("Last 5", color = PlankText, fontWeight = FontWeight.Bold)
