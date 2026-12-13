@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +27,6 @@ import com.mathtugofwar.app.ui.theme.GuestTeamColor
 import com.mathtugofwar.app.ui.theme.HostTeamColor
 import com.mathtugofwar.app.ui.theme.PlankText
 import com.mathtugofwar.app.ui.theme.RockColor
-import com.mathtugofwar.app.ui.theme.RopeColor
 
 /** Height of the pill-shaped bar itself, not counting the legend row below it. */
 private val BAR_HEIGHT = 18.dp
@@ -42,14 +42,14 @@ private val BAR_HEIGHT = 18.dp
  */
 @Composable
 fun OutcomeBar(record: OpponentRecord, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.testTag("outcome-bar")) {
+    Column(modifier = modifier.testTag("outcome-bar"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (record.total == 0) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(BAR_HEIGHT)
                     .clip(RoundedCornerShape(BAR_HEIGHT / 2))
-                    .background(RopeColor.copy(alpha = 0.3f)),
+                    .background(PlankText.copy(alpha = 0.25f)),
             )
             Text("No games yet", color = PlankText)
         } else {
@@ -83,6 +83,6 @@ fun OutcomeBar(record: OpponentRecord, modifier: Modifier = Modifier) {
 private fun LegendEntry(color: Color, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
-        Text(text, color = PlankText)
+        Text(text, color = PlankText, style = MaterialTheme.typography.labelSmall)
     }
 }
