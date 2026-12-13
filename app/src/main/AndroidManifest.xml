@@ -65,7 +65,7 @@
              recomposes with the new configuration) instead of recreating the activity.
         -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.mathtugofwar.app.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|colorMode|mcc|mnc"
             android:exported="true"
             android:screenOrientation="portrait"
