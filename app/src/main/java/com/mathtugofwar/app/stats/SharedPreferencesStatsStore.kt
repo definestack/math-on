@@ -13,7 +13,10 @@ private const val KEY_HUMAN_ABORTED = "human_aborted"
 private const val KEY_COMPUTER_WINS = "computer_wins"
 private const val KEY_COMPUTER_LOSSES = "computer_losses"
 private const val KEY_COMPUTER_ABORTED = "computer_aborted"
+private const val KEY_HUMAN_RECENT = "human_recent_outcomes"
+private const val KEY_COMPUTER_RECENT = "computer_recent_outcomes"
 private const val KEY_IN_PROGRESS_OPPONENT = "in_progress_opponent"
+private const val RECENT_OUTCOMES_SEPARATOR = ","
 
 /**
  * Real [StatsStore], backed by a single [SharedPreferences] file. Loads into an in-memory
@@ -33,11 +36,13 @@ class SharedPreferencesStatsStore(context: Context) : StatsStore {
             wins = prefs.getInt(KEY_HUMAN_WINS, 0),
             losses = prefs.getInt(KEY_HUMAN_LOSSES, 0),
             aborted = prefs.getInt(KEY_HUMAN_ABORTED, 0),
+            recentOutcomes = decodeRecentOutcomes(prefs.getString(KEY_HUMAN_RECENT, null)),
         ),
         vsComputer = OpponentRecord(
             wins = prefs.getInt(KEY_COMPUTER_WINS, 0),
             losses = prefs.getInt(KEY_COMPUTER_LOSSES, 0),
             aborted = prefs.getInt(KEY_COMPUTER_ABORTED, 0),
+            recentOutcomes = decodeRecentOutcomes(prefs.getString(KEY_COMPUTER_RECENT, null)),
         ),
     )
 
@@ -45,11 +50,12 @@ class SharedPreferencesStatsStore(context: Context) : StatsStore {
         val current = _stats.value
         val updated = current.recordFor(opponent).withOutcome(outcome)
         _stats.value = current.withRecord(opponent, updated)
-        val (winsKey, lossesKey, abortedKey) = keysFor(opponent)
+        val keys = keysFor(opponent)
         prefs.edit()
-            .putInt(winsKey, updated.wins)
-            .putInt(lossesKey, updated.losses)
-            .putInt(abortedKey, updated.aborted)
+            .putInt(keys.wins, updated.wins)
+            .putInt(keys.losses, updated.losses)
+            .putInt(keys.aborted, updated.aborted)
+            .putString(keys.recent, encodeRecentOutcomes(updated.recentOutcomes))
             .apply()
     }
 
@@ -68,8 +74,20 @@ class SharedPreferencesStatsStore(context: Context) : StatsStore {
         recordOutcome(opponent, MatchOutcome.ABORTED)
     }
 
-    private fun keysFor(opponent: OpponentKind): Triple<String, String, String> = when (opponent) {
-        OpponentKind.HUMAN -> Triple(KEY_HUMAN_WINS, KEY_HUMAN_LOSSES, KEY_HUMAN_ABORTED)
-        OpponentKind.COMPUTER -> Triple(KEY_COMPUTER_WINS, KEY_COMPUTER_LOSSES, KEY_COMPUTER_ABORTED)
+    private data class PrefsKeys(val wins: String, val losses: String, val aborted: String, val recent: String)
+
+    private fun keysFor(opponent: OpponentKind): PrefsKeys = when (opponent) {
+        OpponentKind.HUMAN -> PrefsKeys(KEY_HUMAN_WINS, KEY_HUMAN_LOSSES, KEY_HUMAN_ABORTED, KEY_HUMAN_RECENT)
+        OpponentKind.COMPUTER -> PrefsKeys(KEY_COMPUTER_WINS, KEY_COMPUTER_LOSSES, KEY_COMPUTER_ABORTED, KEY_COMPUTER_RECENT)
     }
+
+    private fun encodeRecentOutcomes(outcomes: List<MatchOutcome>): String =
+        outcomes.joinToString(RECENT_OUTCOMES_SEPARATOR) { it.name }
+
+    private fun decodeRecentOutcomes(encoded: String?): List<MatchOutcome> =
+        encoded
+            ?.split(RECENT_OUTCOMES_SEPARATOR)
+            ?.filter { it.isNotEmpty() }
+            ?.mapNotNull { name -> runCatching { MatchOutcome.valueOf(name) }.getOrNull() }
+            ?: emptyList()
 }
